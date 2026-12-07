@@ -113,6 +113,14 @@ import Broto, { stageFromLevel, isGolden, preloadBroto } from './Broto';
 ```
 Antes de abrir a tela de Conquista, chame `preloadBroto([{ expression: 'comemorando', stage, golden }])` para a arte aparecer sem atraso.
 
+**Rebrand (dez/2026) — herói consistente:** aprovado em protótipo clicável (7 dez 2026). Um só personagem, mesmo rosto em todas as telas — só muda pose/expressão. O rosto é o do Ícone 1 (abaixo).
+- Arquivos: `design/broto/rebrand/broto-saudando-v2.webp` (acenando), `broto-foco-v2.webp` (com livro, linguinha de fora), `broto-comemorando-v2.webp` (comemorando com confete dourado). Cópia em `web/public/broto/rebrand/`. Componente: `<BrotoHero variant="saudando | foco | comemorando" />`.
+- Onde usar: `saudando` — Entrar, abertura (Splash/cortina), herói do Feed (mobile), Landing; `foco` — sheet de Registrar; `comemorando` — Conquista.
+- Regras do herói: inteiro e visível, nunca num círculo pequeno, nunca com texto ou card por cima do rosto. A arte já tem fundo coral; o palco usa o mesmo coral da arte (`#FB5942`, classe `.hero-stage`) para emendar sem costura. Animação calma: respiração + piscada (`.broto-calm` / `.blink`), sem pulo infinito, sem brilho piscando; respeita `prefers-reduced-motion` e a opção "Animações do Broto".
+- O sistema do kit acima continua intacto para tudo que depende de evolução: card do Perfil, guarda-roupa de acessórios, seção de formas/expressões da Landing, telas vazias, banners de desafio, cena de "Começou!" e `saudade` (volta ao app / sem conexão). A forma dourada continua visível no Perfil e no guarda-roupa — na tela de Conquista a arte é a v2, então o texto não menciona mais o dourado.
+- **Ícone novo (Ícone 1):** rosto grande e felpudo do Broto em fundo coral, `design/icon/nobi-icon-<tamanho>.png` (mesmos 12 tamanhos) + `web/public/icon-maskable-512.png` (arte a 80% sobre `brasa`, zona segura do maskable). O cabeçalho e o menu usam só o ícone (`<Logo />` sem wordmark); o wordmark `Nobi.` segue como texto em momentos de marca (ex.: tela de Entrar).
+- Contenção (vale para o rebrand): confete só na Conquista; `dourado` segue exclusivo da sequência (o ícone de toast da Landing passou de `dourado` para `creme`); nunca texto branco sobre `brasa` (o selo de contagem do menu usa `tinta` sobre fundo claro, não `brasa`).
+
 ## 7. Navegação e telas
 
 Barra inferior (celular): **Feed · Comunidade · Metas · Perfil** numa pílula flutuante + **[+] Registrar** separado (coral). "Comunidade" substitui o antigo "Explorar". No PC: menu lateral com os mesmos itens + botão "Registrar" + widget "Sessão de foco".

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
-import Broto from '../components/Broto.jsx';
+import Broto, { BrotoHero } from '../components/Broto.jsx';
 import FirstSteps from '../components/FirstSteps.jsx';
 import YearCard from '../components/YearCard.jsx';
 import PairStreaks from '../components/PairStreaks.jsx';
@@ -62,14 +62,33 @@ function EmptyFeed() {
 }
 
 function MobileFeed() {
+  const { me } = useSession();
   const home = useLoad('/home');
+  const goals = useLoad('/goals');
   const feed = usePosts();
+  const list = goals.data || [];
+  const daily = list.filter((g) => g.kind !== 'project' && !g.shared?.tasks?.length);
+  const pending = daily.filter((g) => g.status.activeToday && !g.status.periodDone).length;
   return (
     <div className="screen">
       <header className="screen-head">
         <Logo size={34} />
         <Bell />
       </header>
+      <Link to="/metas" className="hero-stage" style={{ display: 'flex', alignItems: 'stretch', minHeight: 132, textDecoration: 'none' }} aria-label="Ver suas metas de hoje">
+        <span className="stack" style={{ justifyContent: 'center', gap: 2, padding: '18px 0 18px 18px', flex: 1, minWidth: 0 }}>
+          <span className="t-14" style={{ color: 'rgba(20,18,24,.65)', fontWeight: 600 }}>{longToday()}</span>
+          <span className="title" style={{ fontSize: '1.5rem', color: 'var(--nobi-tinta)' }}>{greeting()}, {firstName(me.name)}.</span>
+          {goals.data && (
+            <span className="t-14" style={{ color: 'var(--nobi-tinta)', fontWeight: 600 }}>
+              {pending ? `${pending === 1 ? 'Falta' : 'Faltam'} ${pending} hoje.` : 'Dia completo!'}
+            </span>
+          )}
+        </span>
+        <span style={{ width: 150, flexShrink: 0, overflow: 'hidden', display: 'block' }} aria-hidden="true">
+          <BrotoHero variant="saudando" className="broto-calm blink" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 18%' }} />
+        </span>
+      </Link>
       <FirstSteps />
       <ShieldNotice />
       <YearCard />

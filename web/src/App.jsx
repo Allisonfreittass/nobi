@@ -1,7 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Layout from './components/Layout.jsx';
-import Broto, { preloadBroto } from './components/Broto.jsx';
+import Broto, { preloadBroto, BrotoHero } from './components/Broto.jsx';
 import { brotoOf, useSession } from './lib/session.jsx';
 import { useStatusBar } from './lib/statusBar.js';
 import Login from './screens/Login.jsx';
@@ -91,7 +91,13 @@ function Splash() {
   useStatusBar('#FF5B2E'); // topo coral também na abertura do app
   return (
     <div className="block-brasa stack center gap-16" style={{ minHeight: '100dvh', justifyContent: 'center', padding: 24 }} aria-busy={!bootError}>
-      <div className={bootError ? '' : 'nobi-hop'}><span className="broto-plate round"><Broto size={110} expression={bootError ? 'saudade' : 'padrao'} title={bootError ? 'Broto com saudade: sem conexão' : 'Carregando'} priority /></span></div>
+      {bootError ? (
+        <span className="broto-plate round"><Broto size={110} expression="saudade" title="Broto com saudade: sem conexão" priority /></span>
+      ) : (
+        <div style={{ width: 160, height: 160, borderRadius: '28%', overflow: 'hidden' }}>
+          <BrotoHero variant="saudando" title="Carregando" priority className="broto-calm blink" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        </div>
+      )}
       {bootError && (
         <>
           <p className="title t-20" style={{ textAlign: 'center' }}>Não deu para conectar.</p>

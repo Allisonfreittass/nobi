@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import Broto from '../components/Broto.jsx';
+import { BrotoHero } from '../components/Broto.jsx';
 import { MentionInput } from '../components/Mentions.jsx';
 import Icon from '../components/Icon.jsx';
 import { Chip, ErrorNote, Skeleton, Sheet, SelectRow, SwitchRow } from '../components/ui.jsx';
 import { useLoad, afterCheckin, afterPost, invalidateLoad } from '../lib/useLoad.js';
-import { brotoOf, useOpenAchievement, useSession } from '../lib/session.jsx';
+import { useOpenAchievement, useSession } from '../lib/session.jsx';
 import { useToast } from '../lib/toast.jsx';
 import { api } from '../lib/api.js';
 import { CATEGORIES, CATEGORY_ORDER } from '../lib/format.js';
@@ -115,7 +115,7 @@ export default function Register() {
       routed
       onClose={close}
       labelledBy="registrar-titulo"
-      peek={<Broto size={96} {...brotoOf(me)} expression="foco" shadow={false} />}
+      peek={<BrotoHero variant="foco" title="Broto concentrado" style={{ width: 110, height: 110, borderRadius: '28%' }} />}
       header={(
         <div className="row between gap-12">
           <button type="button" className="icon-btn" aria-label="Fechar" onClick={close}><Icon name="close" /></button>
