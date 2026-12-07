@@ -18,11 +18,9 @@ export function Wordmark({ size = 26, dotColor = 'var(--nobi-brasa)' }) {
   );
 }
 
+/** Marca do app: só o ícone (rebrand dez/2026). O wordmark "Nobi." segue existindo
+ * como texto em momentos de marca (ex.: tela de Entrar), mas o cabeçalho e o menu
+ * usam o ícone novo — rosto grande do Broto em fundo coral. */
 export function Logo({ size = 34 }) {
-  return (
-    <span className="row gap-10">
-      <AppIcon size={size} />
-      <span aria-hidden="true"><Wordmark size={size * 0.76} /></span>
-    </span>
-  );
+  return <AppIcon size={size} />;
 }

@@ -348,6 +348,21 @@ h1, h2, h3, p { margin: 0; }
 .broto-plate { display: inline-flex; align-items: flex-end; justify-content: center; line-height: 0; background: var(--nobi-creme); border-radius: 24px; padding: 12px 20px 4px; }
 .broto-plate.round { border-radius: 50%; padding: 10px; }
 
+/* Herói do rebrand (dez/2026): a arte v2 já tem fundo coral; o palco usa o mesmo coral
+   da arte (#FB5942) para emendar sem costura. Nunca texto ou card por cima do rosto. */
+.hero-stage { background: #FB5942; border-radius: 24px; overflow: hidden; }
+.hero-stage img { display: block; }
+
+/* Animação calma do Broto (rebrand): respiração + piscada, sem pulo infinito nem brilho.
+   A piscada usa a propriedade `scale` (não `transform`) para compor com a respiração.
+   Respeita prefers-reduced-motion e a opção "Animações do Broto" (.no-mascot-motion). */
+@keyframes nobi-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
+@keyframes nobi-blink { 0%, 91%, 100% { scale: 1 1; } 93.5% { scale: 1 0.88; } 96% { scale: 1 1; } }
+.broto-calm { animation: nobi-breathe 3.6s ease-in-out infinite; }
+.broto-calm.blink { animation: nobi-breathe 3.6s ease-in-out infinite, nobi-blink 5.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .broto-calm, .broto-calm.blink { animation: none; } }
+.no-mascot-motion .broto-calm, .no-mascot-motion .broto-calm.blink { animation: none; }
+
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 28px 16px; }
 .divider { height: 1px; background: var(--nobi-track); }
 .list-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 16px; width: 100%; border: none; background: transparent; text-align: left; }
@@ -391,7 +406,7 @@ button.list-row:hover, a.list-row:hover { background: var(--nobi-bg); }
 .lp-mascot .broto-plate { box-shadow: 0 18px 40px -18px rgba(20, 18, 24, 0.45); }
 .lp-toast { position: absolute; right: -14px; top: 92px; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; border-radius: 18px;
   background: #141218; color: #FFFFFF; box-shadow: 0 18px 34px -16px rgba(20, 18, 24, 0.6); }
-.lp-toast-icon { width: 32px; height: 32px; border-radius: 11px; background: var(--nobi-dourado); color: #141218; display: flex; align-items: center; justify-content: center; }
+.lp-toast-icon { width: 32px; height: 32px; border-radius: 11px; background: var(--nobi-creme); color: #141218; display: flex; align-items: center; justify-content: center; }
 @media (max-width: 480px) { .lp-mascot { left: -6px; } .lp-toast { right: -6px; top: -6px; } .lp-phone { width: 286px; } .lp-hero-visual { padding-top: 34px; } }
 
 .lp-section { padding: clamp(64px, 9vw, 128px) 0; }
@@ -624,7 +639,7 @@ button.list-row:hover, a.list-row:hover { background: var(--nobi-bg); }
 .club-tabs { overflow-x: auto; scrollbar-width: none; }
 .club-tabs::-webkit-scrollbar { display: none; }
 .club-tabs button { flex: 1 0 auto; padding: 0 12px; }
-.tab-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: var(--nobi-brasa); color: #FFFFFF; font-size: 11px; font-weight: 800; }
+.tab-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: var(--nobi-text); color: var(--nobi-bg); font-size: 11px; font-weight: 800; }
 
 /* Conversa do clube */
 .chat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }

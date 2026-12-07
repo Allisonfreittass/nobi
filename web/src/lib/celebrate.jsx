@@ -34,19 +34,10 @@ export function closedTheDay(before, after) {
   return !was && is;
 }
 
-function Confetti() {
-  const bits = [
-    ['8%', '-6px', 'var(--nobi-creme)', 4, 20], ['30%', '-10px', 'var(--nobi-orbita)', 9, 0],
-    ['62%', '-8px', 'var(--nobi-dourado)', 6, 0], ['84%', '-4px', 'var(--nobi-tinta)', 3, -30],
-  ];
-  return bits.map(([left, top, c, r, rot], i) => (
-    <span key={i} aria-hidden="true" className="nobi-pop" style={{ position: 'absolute', left, top, width: 9, height: i % 2 ? 9 : 14, borderRadius: r, background: c, transform: `rotate(${rot}deg)`, animationDelay: `${120 + i * 70}ms` }} />
-  ));
-}
-
 /**
  * Comemoração pequena de cada dia concluído: cartão que sobe por baixo, some sozinho
  * e não trava nada. A tela cheia (Conquista) fica para 7, 30 e 100 dias.
+ * Rebrand dez/2026: sem confete aqui — confete só na tela de Conquista.
  */
 export function CelebrateProvider({ children }) {
   const [item, setItem] = useState(null);
@@ -91,7 +82,6 @@ export function CelebrateProvider({ children }) {
             onBlur={() => { hovering.current = false; arm(); }}
           >
             <div className="celebrate-art" aria-hidden="true">
-              <Confetti />
               <div className={motion ? 'nobi-hop' : ''} style={{ animationIterationCount: 2 }}>
                 <Broto size={64} {...brotoOf(me)} expression="comemorando" shadow={false} />
               </div>
