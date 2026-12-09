@@ -130,7 +130,7 @@ function Hero() {
           <div className="lp-hero-backdrop" />
           <PhonePreview />
           <div className="lp-mascot" style={{ width: 150, height: 150, borderRadius: '28%', overflow: 'hidden' }}>
-            <BrotoHero variant="saudando" title={`${MASCOT_NAME} acenando`} priority className="broto-calm blink" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            <BrotoHero variant="saudando" title={`${MASCOT_NAME} acenando`} priority tickle style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           </div>
           <div className="lp-toast" aria-hidden="true">
             <span className="lp-toast-icon"><Icon name="flame" size={16} stroke={2.2} /></span>

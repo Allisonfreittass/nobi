@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BrotoHero } from '../components/Broto.jsx';
 import { Field, ErrorNote } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
-import { useMascotMotion, useSession } from '../lib/session.jsx';
+import { useSession } from '../lib/session.jsx';
 import { APP_NAME, BRAND_LINE, GOOGLE_CLIENT_ID } from '../config.js';
 import { useStatusBar } from '../lib/statusBar.js';
 
@@ -69,7 +69,6 @@ function AppleButton({ clientId, onToken, onError }) {
 
 export default function Login() {
   useStatusBar('#FF5B2E'); // topo colorido: faixa do relógio na mesma cor
-  const motion = useMascotMotion();
   const { signIn } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -133,8 +132,8 @@ export default function Login() {
   return (
     <div className="block-brasa" style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <div className="stack center gap-18" style={{ flex: 1, justifyContent: 'flex-end', padding: 'calc(48px + env(safe-area-inset-top)) 24px 28px' }}>
-        <div className={motion ? 'broto-calm blink' : ''} style={{ width: 220, height: 220, borderRadius: '28%', overflow: 'hidden', flexShrink: 0 }}>
-          <BrotoHero variant="saudando" title={`${APP_NAME}: o Broto acenando`} priority style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        <div style={{ width: 220, height: 220, borderRadius: '28%', overflow: 'hidden', flexShrink: 0 }}>
+          <BrotoHero variant="saudando" title={`${APP_NAME}: o Broto acenando`} priority tickle style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         </div>
         <div className="stack center gap-8">
           <h1 className="display t-64">{APP_NAME}<span style={{ color: 'var(--nobi-creme)' }}>.</span></h1>

@@ -95,7 +95,7 @@ function Splash() {
         <span className="broto-plate round"><Broto size={110} expression="saudade" title="Broto com saudade: sem conexão" priority /></span>
       ) : (
         <div style={{ width: 160, height: 160, borderRadius: '28%', overflow: 'hidden' }}>
-          <BrotoHero variant="saudando" title="Carregando" priority className="broto-calm blink" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          <BrotoHero variant="repouso" title="Carregando" priority style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         </div>
       )}
       {bootError && (
