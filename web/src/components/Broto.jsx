@@ -126,31 +126,9 @@ export function BrotoHead({ size = 40, title, basePath = '/icon/' }) {
   );
 }
 
-/** Arte nova do rebrand (dez/2026): UM Broto consistente — mesmo rosto do Ícone 1,
- * só muda pose/expressão. Arquivos em web/public/broto/rebrand/ (e design/broto/rebrand/).
- * Usar SÓ nos momentos de destaque, sobre palco coral (a arte já tem fundo coral) —
- * nunca dentro de cartão branco, círculo ou por baixo de texto. A evolução por nível
- * (forma/cor dourada/acessórios) continua no <Broto /> com o kit de 40 artes. */
-export const BROTO_HERO = {
-  saudando: { src: '/broto/rebrand/broto-saudando-v2.webp', alt: 'Broto acenando' },
-  foco: { src: '/broto/rebrand/broto-foco-v2.webp', alt: 'Broto concentrado segurando um livro' },
-  comemorando: { src: '/broto/rebrand/broto-comemorando-v2.webp', alt: 'Broto comemorando com os braços para cima' },
-};
-
-export function BrotoHero({ variant = 'saudando', title, priority = false, className, style }) {
-  const art = BROTO_HERO[variant] || BROTO_HERO.saudando;
-  return (
-    <img
-      src={art.src}
-      alt={title ?? art.alt}
-      loading={priority ? 'eager' : 'lazy'}
-      decoding="async"
-      draggable={false}
-      className={className}
-      style={style}
-    />
-  );
-}
+// Herói animado (urso do Muse, clipes de vídeo): mora em BrotoHero.jsx e é reexportado aqui.
+// Só nos momentos de destaque, sobre palco coral. A evolução por nível continua no <Broto />.
+export { BROTO_HERO, BrotoHero } from './BrotoHero.jsx';
 
 /** Pré-carrega as artes de um estado (ex.: antes de abrir a tela de Conquista). */
 export function preloadBroto(states = [], basePath = '/broto/') {

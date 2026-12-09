@@ -43,8 +43,8 @@ export default function OpeningCurtain() {
     <div className={`curtain ${phase}`} aria-hidden="true">
       <div className="curtain-panel">
         <div className="curtain-mascot">
-          <div className={motion ? 'broto-calm blink' : ''} style={{ width: 150, height: 150, borderRadius: '28%', overflow: 'hidden' }}>
-            <BrotoHero variant="saudando" priority style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          <div style={{ width: 150, height: 150, borderRadius: '28%', overflow: 'hidden' }}>
+            <BrotoHero variant="repouso" priority style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           </div>
         </div>
         <div className="curtain-drips">

@@ -86,7 +86,7 @@ function MobileFeed() {
           )}
         </span>
         <span style={{ width: 150, flexShrink: 0, overflow: 'hidden', display: 'block' }} aria-hidden="true">
-          <BrotoHero variant="saudando" className="broto-calm blink" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 18%' }} />
+          <BrotoHero variant="repouso" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 18%' }} />
         </span>
       </Link>
       <FirstSteps />

@@ -3,7 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { BrotoHero } from '../components/Broto.jsx';
 import { useWearAccessory } from '../components/BrotoCloset.jsx';
 import Icon from '../components/Icon.jsx';
-import { useSession, useMascotMotion } from '../lib/session.jsx';
+import { useSession } from '../lib/session.jsx';
 import { useShare } from '../lib/share.jsx';
 import { useToast } from '../lib/toast.jsx';
 import { api } from '../lib/api.js';
@@ -58,7 +58,6 @@ export default function Achievement() {
   const { state } = useLocation();
   const navigate = useNavigate();
   const { me } = useSession();
-  const motion = useMascotMotion();
   const share = useShare();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -92,8 +91,8 @@ export default function Achievement() {
       ))}
       <div className="stack center" style={{ maxWidth: 440, margin: '0 auto', minHeight: '100dvh', padding: 'calc(56px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom))', position: 'relative' }}>
         <span className="label-caps" style={{ padding: '7px 14px', borderRadius: 16, background: 'rgba(20,18,24,0.12)' }}>Nova conquista</span>
-        <div className={motion ? 'broto-calm blink' : ''} style={{ marginTop: 24, width: 220, height: 220, borderRadius: '28%', overflow: 'hidden' }}>
-          <BrotoHero variant="comemorando" title="Broto comemorando sua conquista" priority style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        <div style={{ marginTop: 24, width: 220, height: 220, borderRadius: '28%', overflow: 'hidden' }}>
+          <BrotoHero variant="comemorando" title="Broto comemorando sua conquista" priority tickle zoom={1} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         </div>
         <div aria-hidden="true" style={{ width: 150, height: 14, borderRadius: '50%', background: 'rgba(20,18,24,0.18)', marginTop: 4 }} />
         <h1 className="display t-64 nobi-pop" style={{ marginTop: 26, textAlign: 'center' }}>{t.title[0]}<br />{t.title[1]}</h1>
