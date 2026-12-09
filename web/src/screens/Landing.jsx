@@ -1,187 +1,412 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import Broto, { BrotoHero } from '../components/Broto.jsx';
-import Icon from '../components/Icon.jsx';
-import { Logo } from '../components/Logo.jsx';
-import { RingProgress, StreakPill, WeekDots, ProgressBar } from '../components/ui.jsx';
+import { BrotoHead } from '../components/Broto.jsx';
+import { BrotoPlayer, CLIP_PATH, seek, show } from '../components/BrotoHero.jsx';
+import { useMascotMotion } from '../lib/session.jsx';
 import { APP_NAME, MASCOT_NAME } from '../config.js';
+import '../styles/landing.css';
 
-// Landing: interface sóbria em volta do Broto (DESIGN.md §2 e §6).
-// O Broto aparece sempre de corpo inteiro; sobre coral ou tinta fica num disco/cartão claro.
+// Landing (dez/2026): cartão coral com o Broto em vídeo. Abre com o rosto dele em close, ele dá risada
+// e encolhe para o canto enquanto o título entra letra a letra; depois aparecem menu, texto e celular.
+// Com a animação desligada (prefers-reduced-motion ou "Animações do Broto"), tudo já aparece no lugar.
 
-const ORBITA = 'var(--nobi-orbita)';
-const BRASA = 'var(--nobi-brasa)';
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
-const STAGES = [
-  { stage: 'broto', name: 'Broto', levels: '1–9' },
-  { stage: 'muda', name: 'Muda', levels: '10–24' },
-  { stage: 'botao', name: 'Botão', levels: '25–49' },
-  { stage: 'flor', name: 'Flor', levels: '50+' },
-];
-
-const MOODS = [
-  { expression: 'comemorando', label: 'Comemora suas conquistas' },
-  { expression: 'foco', label: 'Foca com você nos desafios' },
-  { expression: 'descanso', label: 'Descansa nos dias de folga' },
-  { expression: 'saudade', label: 'Sente saudade, sem cobrar' },
-];
-
-const STREAKS = [
-  { title: 'Ler 20 min', color: ORBITA, value: 21, unit: 'dias' },
-  { title: 'Beber 2 L de água', color: 'var(--nobi-cat-habito)', value: 12, unit: 'dias' },
-  { title: 'Treinar 4x', color: BRASA, value: 6, unit: 'sem.' },
-];
-
-const RANKING = [
-  { pos: 1, name: 'Júlia', pts: 325 },
-  { pos: 2, name: 'Você', pts: 270, me: true },
-  { pos: 3, name: 'Caio', pts: 255 },
-];
-
-const PRINCIPLES = [
-  ['Sem culpa', 'Perdeu a sequência? Nada de aviso vermelho. Seu nível e suas conquistas ficam.'],
-  ['Privado por padrão', 'Um objetivo que você nunca postou é só seu. Você escolhe quem vê seu perfil.'],
-  ['Lembretes com respeito', 'No máximo um por dia, no horário que você escolher, e só se faltar algo.'],
-];
-
-const Dot = () => <span className="lp-accent">.</span>;
-
-// Prévia ilustrativa da tela de Metas, montada com os componentes reais do app
-const days = (states) => states.map((state, i) => ({ date: `d${i}`, state, today: i === 6 }));
-
-function PreviewGoal({ icon, color, title, sub, streak, week, value, aside }) {
-  return (
-    <div className="card stack gap-10 lp-preview-card">
-      <div className="row gap-10">
-        <span className="lp-goal-icon" style={{ background: color }}><Icon name={icon} size={16} stroke={2.2} /></span>
-        <span className="stack grow" style={{ gap: 0 }}><span className="strong t-14">{title}</span><span className="t-12 muted">{sub}</span></span>
-        {streak}
-      </div>
-      <ProgressBar value={value} color={color} height={6} />
-      <div className="row between">
-        <WeekDots days={days(week)} color={color} />
-        {aside}
-      </div>
-    </div>
+// Apertão imediato no toque, enquanto o loop chega à pose neutra.
+function poke(el) {
+  if (!el?.animate) return;
+  el.animate(
+    [{ transform: 'scale(1)' }, { transform: 'scale(.97,.955)', offset: 0.35 }, { transform: 'scale(1)' }],
+    { duration: 260, easing: 'cubic-bezier(.3,.7,.4,1)' },
   );
 }
 
+// Leva a cabeça do Broto ao centro do cartão, tomando a largura. No quadro do vídeo a cabeça (com as
+// orelhas) ocupa 64% da largura e o meio dos olhos fica em 50% × 44%.
+function zoomed(card, bear) {
+  const c = card.getBoundingClientRect();
+  const b = bear.getBoundingClientRect();
+  const head = 0.64;
+  const s = Math.max((c.width * 0.95) / (b.width * head), (c.height * 0.72) / (b.height * head));
+  const tx = c.left + c.width / 2 - b.left - s * 0.5 * b.width;
+  const ty = c.top + c.height * 0.5 - b.top - s * 0.44 * b.height;
+  return `translate(${tx}px, ${ty}px) scale(${s})`;
+}
+
+// O navegador decodifica o vídeo com uma cor um pouco diferente da do arquivo: a página copia a cor
+// do fundo do próprio vídeo, já decodificado, para a borda do quadro não aparecer.
+function matchStage(video, el) {
+  if (!el) return;
+  try {
+    const c = document.createElement('canvas');
+    c.width = 48; c.height = 48;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(video, 0, 0, 48, 48);
+    const d = g.getImageData(0, 0, 48, 48).data;
+    const sum = [0, 0, 0];
+    const pts = [[1, 1], [2, 2], [1, 12], [1, 24], [1, 36], [2, 46], [6, 2]];
+    pts.forEach(([x, y]) => { const k = (y * 48 + x) * 4; sum[0] += d[k]; sum[1] += d[k + 1]; sum[2] += d[k + 2]; });
+    el.style.setProperty('--lp-stage', `rgb(${sum.map((x) => Math.round(x / pts.length)).join(',')})`);
+  } catch {
+    // Sem canvas: fica a cor padrão.
+  }
+}
+
+const CHIPS = [
+  { color: 'var(--nobi-cat-treino)', paths: ['m6 20 4-5 3 2 2-5 4 2M9 10l3-3 3 2'], circle: true },
+  { color: 'var(--nobi-cat-leitura)', paths: ['M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z'] },
+  { color: 'var(--nobi-cat-estudo)', paths: ['M5 19c0-8 5-13 14-14-1 9-6 14-14 14Z', 'm5 19 8-8'] },
+];
+
+// Letras do título com o índice da animação (os três ícones contam como uma letra cada).
+const Letters = ({ text, from }) => [...text].map((c, k) => (
+  <span key={from + k} className="lp-ch" style={{ '--i': from + k }}>{c}</span>
+));
+
+function Title() {
+  const l1 = 'Evoluir fica';
+  const w2 = 'melhor';
+  const l3 = 'quando é junto.';
+  const chipsAt = l1.length;
+  const w2At = chipsAt + CHIPS.length;
+  return (
+    <h1 className="lp-title" aria-label="Evoluir fica melhor quando é junto.">
+      <span className="lp-ln" aria-hidden="true"><Letters text={l1} from={0} /></span>
+      <span className="lp-ln" aria-hidden="true">
+        <span className="lp-chips">
+          {CHIPS.map((chip, k) => (
+            <span key={chip.color} className="lp-chip" style={{ '--i': chipsAt + k }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" style={{ color: chip.color }}>
+                {chip.circle && <circle cx="14" cy="4.5" r="2" />}
+                {chip.paths.map((d) => <path key={d} d={d} />)}
+              </svg>
+            </span>
+          ))}
+        </span>
+        <Letters text={w2} from={w2At} />
+      </span>
+      <span className="lp-ln" aria-hidden="true"><Letters text={l3} from={w2At + w2.length} /></span>
+    </h1>
+  );
+}
+
+const PhoneIcon = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.8" /><path d="M10.5 18.5h3" /></svg>
+);
+const LaptopIcon = () => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="10.5" rx="1.8" /><path d="M2 19h20" /></svg>
+);
+
+// Celular ilustrativo, com nomes e números de exemplo.
 function PhonePreview() {
   return (
     <div className="lp-phone" aria-hidden="true">
-      <div className="lp-phone-screen">
-        <div className="stack gap-12 lp-phone-body">
-          <div className="stack" style={{ gap: 2 }}>
-            <span className="t-12 secondary">Sexta, 6 de novembro</span>
-            <span className="title lp-phone-title">Meus objetivos</span>
-          </div>
-          <div className="card row gap-12 lp-preview-card">
-            <RingProgress value={0.75} size={54} thickness={7}><span className="num t-14">3/4</span></RingProgress>
-            <div className="stack" style={{ gap: 2 }}>
-              <span className="title t-16">Falta 1 hoje</span>
-              <span className="t-12 muted">Cada objetivo tem a sua sequência.</span>
-            </div>
-          </div>
-          <PreviewGoal
-            icon="book" color={ORBITA} title="Ler 20 min" sub="Hábito diário" value={1}
-            streak={<StreakPill value={7} unit="dias" active />}
-            week={['done', 'done', 'done', 'done', 'done', 'done', 'done']}
-            aside={<span className="lp-done"><Icon name="check" size={13} stroke={2.6} /> Feito</span>}
-          />
-          <PreviewGoal
-            icon="dumbbell" color={BRASA} title="Treinar 4x" sub="Com Caio e Júlia" value={0.75}
-            streak={<StreakPill value={6} unit="sem." />}
-            week={['done', 'miss', 'done', 'miss', 'done', 'miss', 'today']}
-            aside={<span className="t-12 strong">3 de 4</span>}
-          />
-        </div>
+      <div className="lp-phone-island" />
+      <div className="lp-phone-bar"><span>9:41</span><span>100%</span></div>
+      <div className="lp-phone-top"><img src={`${CLIP_PATH}rosto.webp`} alt="" loading="lazy" decoding="async" /></div>
+      <div className="lp-phone-sheet">
+        <div className="lp-phone-hi">Bom dia, Rafa.</div>
+        <div className="lp-phone-row"><i style={{ background: 'var(--nobi-cat-treino)' }} />Correr 5 km<span>feito</span></div>
+        <div className="lp-phone-row"><i style={{ background: 'var(--nobi-cat-leitura)' }} />Ler 20 páginas<span>pág. 112</span></div>
+        <div className="lp-phone-row"><i style={{ background: 'var(--nobi-cat-estudo)' }} />Estudar inglês<span>15 min</span></div>
       </div>
     </div>
   );
 }
 
-function Feature({ n, title, text, children }) {
+function Hero({ rootRef }) {
+  const motion = useMascotMotion();
+  const cardRef = useRef(null);
+  const bearRef = useRef(null);
+  const bearInRef = useRef(null);
+  const fwdRef = useRef(null);
+  const revRef = useRef(null);
+  const tickleRef = useRef(null);
+  const playerRef = useRef(null);
+  const openingRef = useRef(false);
+  const [intro, setIntro] = useState(motion);
+  const [shown, setShown] = useState(!motion);
+
+  // 1% da largura e da altura do cartão, usado nas posições do CSS.
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    const measure = () => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--lp-cqw', `${r.width / 100}px`);
+      card.style.setProperty('--lp-cqh', `${r.height / 100}px`);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(card);
+    return () => ro.disconnect();
+  }, []);
+
+  // Antes da primeira pintura, o Broto já fica em close (sem piscar no canto).
+  useLayoutEffect(() => {
+    if (motion) bearRef.current.style.transform = zoomed(cardRef.current, bearRef.current);
+  }, [motion]);
+
+  useEffect(() => {
+    if (!motion) {
+      setIntro(false);
+      setShown(true);
+      return undefined;
+    }
+    const f = fwdRef.current;
+    const bear = bearRef.current;
+    const card = cardRef.current;
+    const player = new BrotoPlayer('repouso', f, revRef.current, (n) => (n === 'cocegas' ? tickleRef.current : null));
+    playerRef.current = player;
+    let visible = true;
+    let alive = true;
+    let started = false;
+    let timer = 0;
+    const sync = () => player.setRunning(visible && !document.hidden);
+    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; sync(); });
+    io.observe(bear);
+    document.addEventListener('visibilitychange', sync);
+    sync();
+
+    async function opening() {
+      openingRef.current = true;
+      bear.style.transition = 'none';
+      bear.style.transform = zoomed(card, bear);
+      await wait(1500);
+      if (!alive) return;
+      poke(bearInRef.current);
+      player.play('cocegas');
+      await wait(1250);
+      if (!alive) return;
+      setShown(true);
+      bear.style.transition = 'transform 1.15s var(--lp-ease)';
+      bear.style.transform = 'none';
+      await wait(250);
+      if (!alive) return;
+      setIntro(false);
+      await wait(1600);
+      openingRef.current = false;
+    }
+
+    const onData = () => matchStage(f, rootRef.current);
+    // Começa quando o primeiro quadro já pode ser mostrado, para o close não abrir vazio.
+    const go = () => {
+      if (started || !alive) return;
+      started = true;
+      clearTimeout(timer);
+      if (f.readyState >= 2) onData(); else f.addEventListener('loadeddata', onData, { once: true });
+      opening();
+    };
+    if (f.readyState >= 2) go();
+    else {
+      f.addEventListener('loadeddata', go, { once: true });
+      timer = setTimeout(go, 2500);
+    }
+
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      f.removeEventListener('loadeddata', go);
+      f.removeEventListener('loadeddata', onData);
+      io.disconnect();
+      document.removeEventListener('visibilitychange', sync);
+      player.destroy();
+      playerRef.current = null;
+      openingRef.current = false;
+    };
+  }, [motion, rootRef]);
+
+  function onTickle() {
+    const player = playerRef.current;
+    if (!player || player.busy || openingRef.current) return;
+    poke(bearInRef.current);
+    player.play('cocegas');
+  }
+
+  const video = { muted: true, playsInline: true, disablePictureInPicture: true, preload: 'auto', 'aria-hidden': 'true' };
   return (
-    <article className="lp-feature">
-      <div className="stack gap-12">
-        <span className="lp-index">{n}</span>
-        <h3 className="lp-h3">{title}</h3>
-        <p className="lp-p">{text}</p>
+    <header ref={cardRef} className={`lp-card${intro ? ' is-intro' : ''}${shown ? ' is-shown' : ''}`}>
+      <svg className="lp-lines" viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M-40 520 C 160 120, 520 40, 760 210 S 1140 640, 1260 300" />
+        <path d="M180 900 C 260 560, 520 520, 640 640 S 980 980, 1180 120" />
+      </svg>
+
+      <div
+        ref={bearRef}
+        className="lp-bear"
+        role="img"
+        aria-label={`${MASCOT_NAME}, o urso do ${APP_NAME}. Toque para fazer cócegas.`}
+        onClick={motion ? onTickle : undefined}
+      >
+        <div ref={bearInRef} className="lp-bear-in">
+          {motion ? (
+            <>
+              <video ref={fwdRef} src={`${CLIP_PATH}repouso.mp4`} poster={`${CLIP_PATH}repouso.webp`} {...video} />
+              <video ref={revRef} className="lp-v-hidden" src={`${CLIP_PATH}repouso-re.mp4`} {...video} />
+              <video ref={tickleRef} className="lp-v-hidden" src={`${CLIP_PATH}cocegas.mp4`} {...video} />
+            </>
+          ) : (
+            <img src={`${CLIP_PATH}repouso.webp`} alt="" decoding="async" />
+          )}
+        </div>
       </div>
-      <div className="lp-vignette" aria-hidden="true">{children}</div>
-    </article>
+
+      <nav className="lp-nav" aria-label="Principal">
+        <Link className="lp-logo" to="/" aria-label={`${APP_NAME}, início`}>
+          <span className="lp-logo-icon"><BrotoHead size={40} /></span>{APP_NAME}
+        </Link>
+        <div className="lp-pills">
+          <a href="#funcionalidades">Funcionalidades</a>
+          <a href="#broto">O {MASCOT_NAME}</a>
+          <a href="#sobre">Sobre</a>
+        </div>
+        <div className="lp-right">
+          <Link to="/entrar" className="lp-entrar">Entrar</Link>
+          <Link to="/entrar?modo=criar" className="lp-btn lp-nav-cta">Criar conta</Link>
+        </div>
+      </nav>
+
+      <Title />
+
+      <div className="lp-side">
+        <p className="lp-lead">Cada objetivo com a sua sequência e amigos para celebrar cada passo. O {MASCOT_NAME} comemora com você.</p>
+        <div className="lp-ctas"><Link to="/entrar?modo=criar" className="lp-btn lp-side-cta">Criar conta grátis</Link></div>
+        <div className="lp-plat" role="note" aria-label="Funciona no navegador do celular e do computador">
+          <span className="lp-badge"><PhoneIcon /><span><small>Use no</small>celular</span></span>
+          <span className="lp-badge"><LaptopIcon /><span><small>Use no</small>computador</span></span>
+        </div>
+      </div>
+
+      <PhonePreview />
+    </header>
   );
 }
 
-function Hero() {
+// Expressão do Broto em vídeo: vaivém sem salto (o pulinho repete com uma pausa); só toca na tela.
+function MoodClip({ name, still }) {
+  const motion = useMascotMotion();
+  const tileRef = useRef(null);
+  const fwdRef = useRef(null);
+  const revRef = useRef(null);
+  const bounce = name !== 'pulinho';
+
+  useEffect(() => {
+    if (!motion) return undefined;
+    const f = fwdRef.current;
+    const r = revRef.current;
+    const vids = r ? [f, r] : [f];
+    let cur = 0;
+    let on = false;
+    let alive = true;
+    let timer = 0;
+    const onEnd = async (e) => {
+      if (!on || !alive) return;
+      if (!r) {
+        timer = setTimeout(() => { if (on && alive) { f.currentTime = 0; f.play().catch(() => {}); } }, 1400);
+        return;
+      }
+      const from = e.target;
+      const to = from === f ? r : f;
+      await seek(to, 0);
+      if (!alive || !on) return;
+      show(to, true); show(from, false);
+      cur = vids.indexOf(to);
+      to.play().catch(() => {});
+    };
+    vids.forEach((v) => v.addEventListener('ended', onEnd));
+    const io = new IntersectionObserver(([e]) => {
+      on = e.isIntersecting;
+      if (on) {
+        vids.forEach((v) => { v.preload = 'auto'; });
+        vids[cur].play().catch(() => {});
+      } else {
+        clearTimeout(timer);
+        vids.forEach((v) => v.pause());
+      }
+    }, { threshold: 0.2 });
+    io.observe(tileRef.current);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      io.disconnect();
+      vids.forEach((v) => { v.removeEventListener('ended', onEnd); v.pause(); });
+    };
+  }, [motion, name]);
+
+  const video = { muted: true, playsInline: true, disablePictureInPicture: true, preload: 'metadata', 'aria-hidden': 'true' };
   return (
-    <section className="lp-hero">
-      <div className="lp-wrap lp-hero-grid">
-        <div className="stack gap-24 lp-hero-copy">
-          <span className="lp-eyebrow"><span className="lp-dot" />{APP_NAME}: evolua junto</span>
-          <h1 className="lp-title">Evoluir fica melhor quando é junto<Dot /></h1>
-          <p className="lp-lead">Objetivos com sequência própria, registros em um toque e amigos para celebrar cada passo. Sem culpa, sem pressão.</p>
-          <div className="row gap-12 wrap">
-            <Link to="/entrar?modo=criar" className="btn btn-primary lp-cta-main">Criar conta grátis</Link>
-            <Link to="/entrar" className="btn btn-ghost lp-cta-ghost">Já tenho conta <Icon name="chevron" size={18} /></Link>
-          </div>
-          <span className="t-13 muted">No navegador do celular e do computador.</span>
-        </div>
-        <div className="lp-hero-visual">
-          <div className="lp-hero-backdrop" />
-          <PhonePreview />
-          <div className="lp-mascot" style={{ width: 150, height: 150, borderRadius: '28%', overflow: 'hidden' }}>
-            <BrotoHero variant="saudando" title={`${MASCOT_NAME} acenando`} priority tickle style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          </div>
-          <div className="lp-toast" aria-hidden="true">
-            <span className="lp-toast-icon"><Icon name="flame" size={16} stroke={2.2} /></span>
-            <span className="stack" style={{ gap: 0 }}><span className="t-12 lp-soft">Nova conquista</span><span className="strong t-14">7 dias seguidos</span></span>
-          </div>
-        </div>
-      </div>
-    </section>
+    <div ref={tileRef} className="lp-tile">
+      {motion ? (
+        <>
+          <video ref={fwdRef} src={`${CLIP_PATH}${name}.mp4`} poster={`${CLIP_PATH}${still || name}.webp`} {...video} />
+          {bounce && <video ref={revRef} className="lp-v-hidden" src={`${CLIP_PATH}${name}-re.mp4`} {...video} />}
+        </>
+      ) : (
+        <img src={`${CLIP_PATH}${still || name}.webp`} alt="" loading="lazy" decoding="async" />
+      )}
+    </div>
   );
 }
 
-function HowItWorks() {
+const MOODS = [
+  { clip: 'pulinho', still: 'comemorando', title: 'Comemora', text: 'cada conquista sua' },
+  { clip: 'livro', title: 'Foca', text: 'com você nos desafios' },
+  { clip: 'cochilo', title: 'Descansa', text: 'nos dias de folga' },
+  { clip: 'saudade', title: 'Sente saudade', text: 'sem cobrar nada' },
+];
+
+const PRINCIPLES = [
+  {
+    title: 'Sem culpa', color: 'var(--nobi-brasa)',
+    text: 'Perdeu a sequência? Nada de aviso vermelho. Seu nível e suas conquistas ficam.',
+    icon: <path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9Z" />,
+  },
+  {
+    title: 'Privado por padrão', color: 'var(--nobi-orbita)',
+    text: 'Um objetivo que você nunca postou é só seu. Você escolhe quem vê seu perfil.',
+    icon: <><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></>,
+  },
+  {
+    title: 'Lembretes com respeito', color: 'var(--nobi-cat-estudo)',
+    text: 'No máximo um por dia, no horário que você escolher, e só se faltar algo.',
+    icon: <><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z" /><path d="M10 21h4" /></>,
+  },
+];
+
+function Features() {
   return (
-    <section id="como" className="lp-section">
-      <div className="lp-wrap">
-        <div className="lp-section-head">
-          <span className="lp-kicker">Como funciona</span>
-          <h2 className="lp-h2">Pequenos passos, todo dia, do seu jeito.</h2>
-        </div>
-        <div className="lp-features">
-          <Feature n="01" title="Cada objetivo com a sua sequência" text="Treino, leitura, estudo, hábitos ou projetos. Dias de descanso não quebram nada, e pular um objetivo não derruba os outros.">
-            <div className="card stack gap-14 lp-vignette-card">
-              {STREAKS.map((s) => (
-                <div key={s.title} className="row between gap-12">
-                  <span className="row gap-10"><span className="lp-swatch" style={{ background: s.color }} /><span className="strong t-15">{s.title}</span></span>
-                  <StreakPill value={s.value} unit={s.unit} active />
-                </div>
-              ))}
-            </div>
-          </Feature>
-          <Feature n="02" title="Você decide o que posta" text="Registrar leva um toque. Compartilhar é sempre uma escolha do momento, para amigos ou para todos. Nada vai pro feed sozinho.">
-            <div className="card stack gap-12 lp-vignette-card">
-              <div className="row between gap-12">
-                <span className="stack" style={{ gap: 0 }}><span className="strong t-15">Publicar no feed</span><span className="t-13 muted">você decide agora</span></span>
-                <span className="switch lp-inert"><input type="checkbox" role="switch" tabIndex={-1} readOnly checked={false} /></span>
-              </div>
-              <p className="t-13 secondary">Não vai pro feed. Conta normalmente nas suas sequências e estatísticas.</p>
-            </div>
-          </Feature>
-          <Feature n="03" title="Desafios com amigos" text="No modo Juntos o grupo mantém uma sequência só, e ninguém é punido por uma pessoa. Na Disputa, um ranking semanal que zera todo domingo.">
-            <div className="card stack gap-6 lp-ranking">
-              {RANKING.map((r) => (
-                <div key={r.name} className={`row gap-12 lp-rank-row ${r.me ? 'me' : ''}`}>
-                  <span className={`lp-rank-pos ${r.pos === 1 ? 'first' : ''}`}>{r.pos}</span>
-                  <span className="grow strong t-15">{r.name}</span>
-                  <span className="num t-16">{r.pts}</span>
-                </div>
-              ))}
-            </div>
-          </Feature>
-        </div>
+    <section className="lp-sec" id="funcionalidades" aria-labelledby="lp-f">
+      <span className="lp-kicker lp-rv">Funcionalidades</span>
+      <h2 className="lp-h2 lp-rv" id="lp-f">Pequenos passos, todo dia, do seu jeito.</h2>
+      <div className="lp-grid3">
+        <article className="lp-feat lp-rv">
+          <div className="lp-vis" aria-hidden="true">
+            <div className="lp-mini"><i style={{ background: 'var(--nobi-cat-leitura)' }} />Ler 20 min<b>21<small>dias</small></b></div>
+            <div className="lp-mini"><i style={{ background: 'var(--nobi-cat-habito)' }} />Beber 2 L de água<b>12<small>dias</small></b></div>
+            <div className="lp-mini"><i style={{ background: 'var(--nobi-cat-treino)' }} />Treinar 4x<b>6<small>sem.</small></b></div>
+          </div>
+          <span className="lp-n">01</span>
+          <h3>Cada objetivo com a sua sequência</h3>
+          <p>Treino, leitura, estudo, hábitos ou projetos. Dias de descanso não quebram nada, e pular um objetivo não derruba os outros.</p>
+        </article>
+        <article className="lp-feat lp-rv">
+          <div className="lp-vis" aria-hidden="true">
+            <div className="lp-mini">Publicar no feed<span className="lp-tog" /></div>
+            <span className="lp-hint">Não vai pro feed. Conta normalmente nas suas sequências e estatísticas.</span>
+          </div>
+          <span className="lp-n">02</span>
+          <h3>Você decide o que posta</h3>
+          <p>Registrar leva um toque. Compartilhar é sempre uma escolha do momento, para amigos ou para todos. Nada vai pro feed sozinho.</p>
+        </article>
+        <article className="lp-feat lp-rv">
+          <div className="lp-vis" aria-hidden="true">
+            <div className="lp-rank is-first"><em>1</em>Júlia<b>325</b></div>
+            <div className="lp-rank is-me"><em>2</em>Você<b>270</b></div>
+            <div className="lp-rank"><em>3</em>Caio<b>255</b></div>
+          </div>
+          <span className="lp-n">03</span>
+          <h3>Desafios com amigos</h3>
+          <p>No modo Juntos, o grupo mantém uma sequência só e ninguém é punido por uma pessoa. Na Disputa, um ranking semanal que zera todo domingo.</p>
+        </article>
       </div>
     </section>
   );
@@ -189,107 +414,81 @@ function HowItWorks() {
 
 function MeetBroto() {
   return (
-    <section id="broto" className="lp-band">
-      <div className="lp-wrap stack lp-band-stack">
-        <div className="lp-band-grid">
-          <div className="stack gap-16">
-            <span className="lp-kicker on-dark">O {MASCOT_NAME}</span>
-            <h2 className="lp-h2 on-dark">Ele cresce com você. E nunca regride.</h2>
-            <p className="lp-p on-dark">A forma mostra o seu nível. As folhas ficam douradas enquanto você mantém 7 dias seguidos. Se a sequência zerar, ele só diz “que bom te ver”.</p>
-          </div>
-          <ol className="lp-stages" aria-label="Formas do Broto por nível">
-            {STAGES.map(({ stage, name, levels }, i) => (
-              <li key={stage} className="stack gap-10">
-                <span className="lp-stage-tile">
-                  <Broto size={96} stage={stage} golden={i === STAGES.length - 1} shadow={false} title={`${MASCOT_NAME} na forma ${name}${i === STAGES.length - 1 ? ', dourado' : ''}`} />
-                </span>
-                <span className="stack" style={{ gap: 0 }}><span className="strong t-15 on-dark">{name}</span><span className="t-13 lp-band-muted">nível {levels}</span></span>
-              </li>
-            ))}
-          </ol>
-        </div>
-        <ul className="lp-moods" aria-label="Expressões do Broto">
-          {MOODS.map(({ expression, label }) => (
-            <li key={expression} className="lp-mood">
-              <span className="lp-mood-art"><Broto size={72} expression={expression} shadow={false} /></span>
-              <span className="t-14 strong on-dark">{label}</span>
-            </li>
-          ))}
-        </ul>
+    <section className="lp-sec" id="broto" aria-labelledby="lp-b">
+      <span className="lp-kicker lp-rv">O {MASCOT_NAME}</span>
+      <h2 className="lp-h2 lp-rv" id="lp-b">Ele sente junto com você.</h2>
+      <p className="lp-sub lp-rv">O {MASCOT_NAME} acompanha o seu dia: comemora quando você cumpre, foca nos desafios e, se você some, só diz “que bom te ver”.</p>
+      <div className="lp-moods">
+        {MOODS.map((m) => (
+          <figure key={m.clip} className="lp-mood lp-rv">
+            <MoodClip name={m.clip} still={m.still} />
+            <figcaption>{m.title}<span>{m.text}</span></figcaption>
+          </figure>
+        ))}
       </div>
     </section>
   );
 }
 
-function Principles() {
+function About() {
   return (
-    <section id="principios" className="lp-section">
-      <div className="lp-wrap">
-        <div className="lp-section-head">
-          <span className="lp-kicker">Princípios</span>
-          <h2 className="lp-h2">Feito para você continuar.</h2>
+    <section className="lp-sec" id="sobre" aria-labelledby="lp-s">
+      <span className="lp-kicker lp-rv">Sobre</span>
+      <h2 className="lp-h2 lp-rv" id="lp-s">Feito para você continuar.</h2>
+      <div className="lp-about">
+        <div className="lp-story lp-rv">
+          <p>O {APP_NAME} é uma <strong>rede social de evolução pessoal</strong>. Você acompanha os seus objetivos, registra o que fez em um toque e divide os avanços com quem torce por você.</p>
+          <p>Sem ranking de quem é melhor, sem aviso vermelho quando a vida aperta. A ideia é simples: <strong>evoluir fica melhor quando é junto.</strong></p>
+          <span className="lp-sig">{APP_NAME}.</span>
         </div>
-        <ul className="lp-principles">
-          {PRINCIPLES.map(([t, d]) => (
-            <li key={t} className="stack gap-8">
-              <h3 className="title t-20">{t}</h3>
-              <p className="lp-p lp-p-sm">{d}</p>
+        <ul className="lp-princ">
+          {PRINCIPLES.map((p) => (
+            <li key={p.title} className="lp-rv">
+              <span className="lp-princ-ic" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ color: p.color }}>{p.icon}</svg>
+              </span>
+              <div><h3>{p.title}</h3><p>{p.text}</p></div>
             </li>
           ))}
         </ul>
-      </div>
-    </section>
-  );
-}
-
-function FinalCta() {
-  return (
-    <section className="lp-cta">
-      <div className="lp-wrap stack center gap-24">
-        <Broto size={128} expression="padrao" />
-        <h2 className="lp-title lp-cta-title">Comece hoje<Dot /></h2>
-        <p className="lp-lead lp-center">Seu primeiro objetivo leva menos de um minuto.</p>
-        <Link to="/entrar?modo=criar" className="btn btn-dark lp-cta-main">Criar conta grátis</Link>
       </div>
     </section>
   );
 }
 
 export default function Landing() {
-  return (
-    <div className="lp">
-      <header className="lp-nav">
-        <div className="lp-wrap row between">
-          <Link to="/" aria-label={`${APP_NAME}, início`}><Logo size={32} /></Link>
-          <nav className="lp-links" aria-label="Seções">
-            <a href="#como">Como funciona</a>
-            <a href="#broto">O {MASCOT_NAME}</a>
-            <a href="#principios">Princípios</a>
-          </nav>
-          <div className="row gap-6">
-            <Link to="/entrar" className="btn btn-ghost sm">Entrar</Link>
-            <Link to="/entrar?modo=criar" className="btn btn-dark sm lp-nav-cta">Criar conta</Link>
-          </div>
-        </div>
-      </header>
+  const rootRef = useRef(null);
 
+  // Seções aparecem ao rolar.
+  useEffect(() => {
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
+    }), { threshold: 0.15 });
+    rootRef.current.querySelectorAll('.lp-rv').forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+
+  return (
+    <div ref={rootRef} className="lp">
+      <Hero rootRef={rootRef} />
       <main>
-        <Hero />
-        <HowItWorks />
+        <Features />
         <MeetBroto />
-        <Principles />
-        <FinalCta />
+        <About />
+        <section className="lp-final lp-rv" aria-labelledby="lp-c">
+          <span className="lp-app-icon"><BrotoHead size={112} title={`Ícone do ${APP_NAME}`} /></span>
+          <h2 id="lp-c">Comece hoje.</h2>
+          <p>Seu primeiro objetivo leva menos de um minuto.</p>
+          <Link to="/entrar?modo=criar" className="lp-btn">Criar conta grátis</Link>
+        </section>
       </main>
 
-      <footer className="lp-footer">
-        <div className="lp-wrap row between wrap gap-16">
-          <span className="row gap-12"><Logo size={24} /><span className="t-13 muted">© {new Date().getFullYear()} {APP_NAME}</span></span>
-          <nav className="row gap-4 wrap" aria-label="Rodapé">
-            <Link to="/termos" className="btn btn-ghost sm">Termos de uso</Link>
-            <Link to="/privacidade" className="btn btn-ghost sm">Privacidade</Link>
-            <Link to="/entrar" className="btn btn-ghost sm">Entrar</Link>
-          </nav>
-        </div>
+      <footer className="lp-foot">
+        <span>© {new Date().getFullYear()} {APP_NAME}</span>
+        <nav aria-label="Rodapé">
+          <Link to="/termos">Termos de uso</Link>
+          <Link to="/privacidade">Privacidade</Link>
+        </nav>
       </footer>
     </div>
   );

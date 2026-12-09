@@ -9,7 +9,7 @@
 import { useEffect, useRef } from 'react';
 import { useMascotMotion } from '../lib/session.jsx';
 
-const CLIP_PATH = '/broto/clipes/broto-';
+export const CLIP_PATH = '/broto/clipes/broto-';
 
 /** Clipe de cada variante, quadro parado (sem animação) e texto alternativo.
  * O quadro parado é o primeiro quadro do clipe; na comemoração, um quadro feliz do pulinho. */
@@ -53,15 +53,16 @@ const fill = (style, zoom) => ({
 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const once = (el, ev) => new Promise((r) => { el.addEventListener(ev, r, { once: true }); });
-const show = (v, on, ms = 0) => { v.style.transition = ms ? `opacity ${ms}ms ease-in-out` : 'none'; v.style.opacity = on ? 1 : 0; };
-async function seek(v, t) {
+export const show = (v, on, ms = 0) => { v.style.transition = ms ? `opacity ${ms}ms ease-in-out` : 'none'; v.style.opacity = on ? 1 : 0; };
+export async function seek(v, t) {
   if (Math.abs(v.currentTime - t) < 0.01) return;
   v.currentTime = t;
   await Promise.race([once(v, 'seeked'), wait(400)]);
 }
 
-/** Controla os vídeos de um herói: vaivém do loop, reações e pausa fora da tela. */
-class BrotoPlayer {
+/** Controla os vídeos de um herói: vaivém do loop, reações e pausa fora da tela.
+ * Também usado pela abertura da landing, que monta os próprios vídeos. */
+export class BrotoPlayer {
   constructor(loop, fwd, rev, getShot) {
     this.data = LOOP_DATA[loop];
     this.f = fwd; this.r = rev; this.getShot = getShot;
