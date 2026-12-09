@@ -8,7 +8,7 @@
   --nobi-overlay: rgba(20, 18, 24, 0.45);
   --nobi-ink-soft: rgba(20, 18, 24, 0.12);
   --nobi-avatar-ring-gap: var(--nobi-bg);
-  --nobi-nav-h: 76px;
+  --nobi-nav-h: 72px;
   --nobi-goal-ink: #141218; /* cor 'Tinta' de objetivo; clareia no escuro */
   color-scheme: light;
 }
@@ -236,27 +236,23 @@ h1, h2, h3, p { margin: 0; }
 .week-dots { display: flex; gap: 5px; }
 .week-dots > span { width: 14px; height: 14px; border-radius: 5px; background: var(--nobi-track); transition: background 200ms; }
 
-/* Barra de abas flutuante (DESIGN.md 8.3) */
+/* Barra de abas (protótipo dez/2026): faixa inteira embaixo, 5 posições, "+" no meio */
 .tabbar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; align-items: center; gap: 10px;
-  max-width: 560px; margin: 0 auto; padding: 0 12px max(12px, env(safe-area-inset-bottom)); pointer-events: none;
-}
-.tabbar-pill {
-  pointer-events: auto; list-style: none; margin: 0; flex: 1; height: 62px; padding: 0 8px; border-radius: 31px;
-  display: grid; grid-template-columns: repeat(4, 1fr); align-items: center;
-  background: color-mix(in srgb, var(--nobi-card) 90%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-  box-shadow: 0 8px 24px -10px rgba(20, 18, 24, 0.35), inset 0 0 0 1px var(--nobi-border);
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; max-width: 560px; margin: 0 auto;
+  height: calc(var(--nobi-nav-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+  background: var(--nobi-card); border-radius: 28px 28px 0 0; box-shadow: 0 -6px 20px rgba(20, 18, 24, 0.06);
+  display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; justify-items: center;
 }
 .tab {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; height: 50px; margin: 0 2px;
-  border-radius: 25px; color: var(--nobi-text-muted); transition: background var(--nobi-dur-fast), color var(--nobi-dur-fast);
+  width: 52px; height: 48px; border-radius: 16px; display: flex; align-items: center; justify-content: center;
+  color: var(--nobi-text-muted); transition: color var(--nobi-dur-fast);
 }
-.tab-label { font-size: var(--nobi-text-xs); font-weight: 600; }
-.tab[aria-current='page'], .tab.active { background: var(--nobi-track); color: var(--nobi-text); }
+.tab[aria-current='page'], .tab.active { color: var(--nobi-text); }
+.tab[aria-current='page'] svg, .tab.active svg { stroke-width: 2.4; }
 .tabbar-fab {
-  pointer-events: auto; width: 62px; height: 62px; flex-shrink: 0; border: none; border-radius: 31px;
+  width: 56px; height: 56px; border: none; border-radius: 50%;
   background: var(--nobi-brasa); color: var(--nobi-tinta); display: flex; align-items: center; justify-content: center;
-  box-shadow: var(--nobi-shadow-fab); transition: transform 160ms var(--nobi-ease-spring);
+  box-shadow: 0 8px 18px rgba(255, 91, 46, 0.4); transition: transform 160ms var(--nobi-ease-spring);
 }
 .tabbar-fab:active { transform: scale(0.94); }
 @media (min-width: 1024px) { .tabbar { display: none; } }
@@ -297,6 +293,7 @@ h1, h2, h3, p { margin: 0; }
   backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
 }
 .sheet-peek { position: absolute; right: 28px; top: 0; transform: translateY(-78%); pointer-events: none; z-index: -1; }
+.sheet-peek.center { right: auto; left: 50%; transform: translate(-50%, -64%); }
 .sheet-head { display: flex; flex-direction: column; gap: 10px; touch-action: none; cursor: grab; }
 .sheet-grip { width: 38px; height: 5px; border-radius: 3px; background: var(--nobi-control-off); align-self: center; }
 @media (min-width: 720px) {
@@ -661,3 +658,58 @@ a.card.plan-link { transition: box-shadow var(--nobi-dur-fast); }
 .plan-next { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: var(--nobi-bg); min-width: 0; }
 .list-row:disabled { cursor: default; opacity: 1; }
 .compare-table thead th { overflow-wrap: anywhere; max-width: 120px; vertical-align: bottom; }
+
+/* Telas com o Broto em close (protótipo dez/2026). O vídeo é o palco: o fundo tem a cor do próprio vídeo,
+   o rosto encosta no topo e a borda de baixo some num degradê. Acima de 560 px o vídeo para de crescer
+   e as laterais também somem. */
+.stage { background: var(--nobi-stage); color: var(--nobi-tinta); }
+.stage-video { position: absolute; left: 50%; width: min(100%, 560px); aspect-ratio: 520 / 624; transform: translateX(-50%); }
+.stage-video::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 40%; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(254, 84, 66, 0), var(--nobi-stage) 85%);
+}
+@media (min-width: 561px) {
+  .stage-video > [role='img'], .stage-video > span { -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent); }
+}
+
+/* Entrar: o rosto ocupa o topo, a marca fica sobre o queixo e os botões numa folha embaixo.
+   Em tela baixa (ou com o formulário aberto) o vídeo sobe para a marca nunca cobrir o rosto. */
+.auth { min-height: 100dvh; display: flex; flex-direction: column; }
+.auth-hero { position: relative; flex: 1 0 auto; min-height: 320px; overflow: hidden; }
+.auth-video { top: min(0px, calc(100% - 146px - min(100vw, 560px) * 1.008)); }
+.auth-brand { position: absolute; left: 0; right: 0; top: 84%; z-index: 1; text-align: center; pointer-events: none; }
+.auth-brand h1 { font-size: 4.5rem; line-height: 1; }
+.auth-brand h1 span { color: var(--nobi-creme); }
+.auth-brand p { margin-top: 8px; font-family: var(--nobi-font-display); font-weight: 700; font-size: 1.25rem; line-height: 1.25; }
+.auth-sheet { background: var(--nobi-bg); color: var(--nobi-text); border-radius: 32px 32px 0 0; padding: 22px 20px calc(22px + env(safe-area-inset-bottom)); }
+
+/* Início no celular: rosto no topo, saudação sobre ele e o conteúdo numa folha que sobe por cima. */
+.home-stage { position: relative; overflow: hidden; height: calc(min(100vw, 560px) * 1.128 + 24px); }
+.home-video { top: calc(min(100vw, 560px) * -0.113); }
+.home-bell { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 18px; z-index: 2; background: rgba(255, 255, 255, 0.9); color: var(--nobi-tinta); box-shadow: none; }
+.home-hello { position: absolute; left: 22px; right: 22px; bottom: 50px; z-index: 1; pointer-events: none; }
+.home-hello small { display: block; font-weight: 600; font-size: 0.9375rem; color: rgba(20, 18, 24, 0.72); }
+.home-hello h1 { font-family: var(--nobi-font-display); font-weight: 800; font-size: 2.125rem; line-height: 1.05; letter-spacing: -0.02em; }
+.screen.home-sheet { position: relative; margin-top: -24px; border-radius: 28px 28px 0 0; background: var(--nobi-bg); padding-top: 16px; }
+.home-streak b { font-family: var(--nobi-font-display); font-weight: 800; font-size: 1.1875rem; }
+.home-flame { width: 32px; height: 32px; border-radius: 50%; background: var(--nobi-creme); color: var(--nobi-brasa); display: grid; place-items: center; flex: none; }
+.home-week { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; text-align: center; font-size: 0.8125rem; color: var(--nobi-text-muted); }
+.home-dot { width: 36px; height: 36px; margin: 4px auto 0; border-radius: 50%; background: var(--nobi-track); display: grid; place-items: center; color: #B83A12; transition: background 300ms; }
+.home-dot.ok { background: #FFE3D6; }
+.home-dot.today { background: var(--nobi-card); box-shadow: inset 0 0 0 2px var(--nobi-text); }
+.home-dot.today.ok { background: var(--nobi-brasa); box-shadow: none; color: #FFFFFF; }
+.home-h2 { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 4px -4px; font-family: var(--nobi-font-display); font-weight: 800; font-size: 1.375rem; }
+.home-h2 small { font-family: var(--nobi-font-body, inherit); font-weight: 500; font-size: 0.875rem; color: var(--nobi-text-muted); }
+.home-goals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.home-goal { display: flex; align-items: center; gap: 12px; background: var(--nobi-card); border-radius: 18px; padding: 14px 6px 14px 0; overflow: hidden; }
+.home-goal > i { width: 4px; align-self: stretch; border-radius: 0 4px 4px 0; flex: none; }
+.home-goal a { flex: 1; min-width: 0; color: inherit; }
+.home-goal b { display: block; font-weight: 600; }
+.home-goal a span { font-size: 0.875rem; color: var(--nobi-text-muted); }
+.home-chk { width: 44px; height: 44px; display: grid; place-items: center; flex: none; border: none; background: none; padding: 0; color: #FFFFFF; }
+.home-chk > span { width: 30px; height: 30px; border-radius: 9px; box-shadow: inset 0 0 0 2px var(--nobi-control-off, #D8D2C6); display: grid; place-items: center; transition: background 200ms, transform 200ms; }
+.home-chk[aria-pressed='true'] > span { background: var(--nobi-text); box-shadow: none; transform: scale(1.08); color: var(--nobi-bg); }
+.home-chk:disabled { opacity: 1; }
+
+/* Conquista: o Broto inteiro sobre o palco, sem moldura. */
+.ach-hero { position: relative; width: calc(100% + 48px); margin: 4px -24px 0; height: min(340px, 40vh); flex: none; }

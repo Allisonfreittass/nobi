@@ -54,7 +54,7 @@ function NewAccessory({ item }) {
 }
 
 export default function Achievement() {
-  useStatusBar('#FF5B2E'); // topo colorido: faixa do relógio na mesma cor
+  useStatusBar('#FE5442'); // palco do Broto: faixa do relógio na mesma cor
   const { state } = useLocation();
   const navigate = useNavigate();
   const { me } = useSession();
@@ -85,17 +85,17 @@ export default function Achievement() {
   }
 
   return (
-    <div className="block-brasa" style={{ minHeight: '100dvh', position: 'relative', overflow: 'hidden' }}>
+    <div className="stage" style={{ minHeight: '100dvh', position: 'relative', overflow: 'hidden' }}>
       {CONFETTI.map((p, i) => (
         <span key={i} aria-hidden="true" className="nobi-pop" style={{ position: 'absolute', left: p.left, right: p.right, top: p.top, width: p.w, height: p.h, borderRadius: p.r, background: p.c, transform: p.rot ? `rotate(${p.rot}deg)` : undefined, animationDelay: `${i * 80}ms` }} />
       ))}
-      <div className="stack center" style={{ maxWidth: 440, margin: '0 auto', minHeight: '100dvh', padding: 'calc(56px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom))', position: 'relative' }}>
+      <div className="stack center" style={{ maxWidth: 440, margin: '0 auto', minHeight: '100dvh', padding: 'calc(22px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom))', position: 'relative' }}>
         <span className="label-caps" style={{ padding: '7px 14px', borderRadius: 16, background: 'rgba(20,18,24,0.12)' }}>Nova conquista</span>
-        <div style={{ marginTop: 24, width: 220, height: 220, borderRadius: '28%', overflow: 'hidden' }}>
-          <BrotoHero variant="comemorando" title="Broto comemorando sua conquista" priority tickle zoom={1} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        {/* Sem moldura: o fundo da tela é a cor do vídeo */}
+        <div className="ach-hero">
+          <BrotoHero variant="comemorando" title="Broto comemorando sua conquista" priority tickle zoom={1} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
         </div>
-        <div aria-hidden="true" style={{ width: 150, height: 14, borderRadius: '50%', background: 'rgba(20,18,24,0.18)', marginTop: 4 }} />
-        <h1 className="display t-64 nobi-pop" style={{ marginTop: 26, textAlign: 'center' }}>{t.title[0]}<br />{t.title[1]}</h1>
+        <h1 className="display t-64 nobi-pop" style={{ marginTop: 6, textAlign: 'center' }}>{t.title[0]}<br />{t.title[1]}</h1>
         <p className="t-16" style={{ marginTop: 14, textAlign: 'center', maxWidth: 320, fontSize: '1.0625rem', lineHeight: 1.45 }}>{t.body}</p>
         {c.accessory && <NewAccessory item={c.accessory} />}
 

@@ -1,5 +1,6 @@
 // Broto herói animado: clipes de vídeo do Muse (dez/2026) em web/public/broto/clipes/.
 // Loops: repouso, aceno, livro, saudade, cochilo. Uma vez só: pulinho, cocegas, capacete.
+// Em close (só o rosto, 520×624, arquivos close-*): repouso em loop; aceno, cocegas e pulinho uma vez só.
 // Para não haver corte seco:
 // - o loop toca em vaivém (o arquivo -re é o mesmo clipe de trás para a frente), então nunca salta ao começo;
 // - uma reação espera o loop chegar à pose neutra mais próxima (acelerado, no sentido que for mais curto)
@@ -10,6 +11,7 @@ import { useEffect, useRef } from 'react';
 import { useMascotMotion } from '../lib/session.jsx';
 
 export const CLIP_PATH = '/broto/clipes/broto-';
+const CLOSE_PATH = '/broto/clipes/close-';
 
 /** Clipe de cada variante, quadro parado (sem animação) e texto alternativo.
  * O quadro parado é o primeiro quadro do clipe; na comemoração, um quadro feliz do pulinho. */
@@ -20,6 +22,9 @@ export const BROTO_HERO = {
   comemorando: { loop: 'repouso', intro: 'pulinho', still: 'comemorando', alt: 'Broto comemorando' },
   saudade: { loop: 'saudade', alt: 'Broto com saudade' },
   descanso: { loop: 'cochilo', alt: 'Broto cochilando' },
+  // Close do rosto: topo das telas de entrada e do Início
+  rosto: { close: true, loop: 'repouso', alt: 'Broto' },
+  rostoSaudando: { close: true, loop: 'repouso', intro: 'aceno', still: 'aceno', alt: 'Broto acenando' },
 };
 
 /** Clipes que tocam uma vez por cima do loop e devolvem a pose neutra. */
@@ -33,6 +38,7 @@ const LOOP_DATA = {
   livro: { d: 3.417, n: [[0, 0.12], [0.29, 0.38], [0.46, 0.54]], r: { pulinho: 0.58, cocegas: 0.5, capacete: 0.5 } },
   saudade: { d: 5, n: [[0, 0.25], [4.67, 4.96]], r: { pulinho: 0.21, cocegas: 4.96, capacete: 4.67 } },
   cochilo: { d: 4.75, n: [[0, 0.25], [0.54, 0.62], [0.96, 1.17]], r: { pulinho: 1, cocegas: 0.08, capacete: 1 } },
+  'close-repouso': { d: 4.417, n: [[3.33, 3.5], [4, 4.29]], r: { aceno: 3.375, cocegas: 3.458, pulinho: 4 } },
 };
 
 const RATE = 2; // velocidade para chegar à pose neutra
@@ -161,11 +167,14 @@ export class BrotoPlayer {
  * @param {object} props
  * @param {'saudando'|'repouso'|'foco'|'comemorando'|'saudade'|'descanso'} [props.variant]
  * @param {boolean} [props.tickle] toque/clique faz cócegas (não use dentro de link ou botão)
- * @param {string} [props.oneShot] dispara um clipe de uma vez (mude a `oneShotKey` para repetir)
+ * @param {string} [props.oneShot] clipe de uma vez, já carregado; toca quando `oneShotKey` muda para um valor não vazio
  * @param {number} [props.zoom] aproximação do vídeo; 1 mostra o quadro inteiro
  */
-export function BrotoHero({ variant = 'saudando', title, priority = false, className, style, tickle = false, oneShot, oneShotKey, zoom = DEFAULT_ZOOM }) {
+export function BrotoHero({ variant = 'saudando', title, priority = false, className, style, tickle = false, oneShot, oneShotKey, zoom: zoomProp }) {
   const art = BROTO_HERO[variant] || BROTO_HERO.saudando;
+  const path = art.close ? CLOSE_PATH : CLIP_PATH;
+  const loopKey = art.close ? `close-${art.loop}` : art.loop;
+  const zoom = zoomProp ?? (art.close ? 1 : DEFAULT_ZOOM);
   const motion = useMascotMotion();
   const wrapRef = useRef(null);
   const bodyRef = useRef(null);
@@ -178,7 +187,7 @@ export function BrotoHero({ variant = 'saudando', title, priority = false, class
   // Um controlador por variante; a introdução (se houver) toca uma vez ao montar.
   useEffect(() => {
     if (!motion || !fwdRef.current || !revRef.current) return undefined;
-    const player = new BrotoPlayer(art.loop, fwdRef.current, revRef.current, (n) => shotEls.current[n]);
+    const player = new BrotoPlayer(loopKey, fwdRef.current, revRef.current, (n) => shotEls.current[n]);
     playerRef.current = player;
     let visible = true;
     const sync = () => player.setRunning(visible && !document.hidden);
@@ -193,10 +202,10 @@ export function BrotoHero({ variant = 'saudando', title, priority = false, class
       player.destroy();
       playerRef.current = null;
     };
-  }, [motion, art.loop, art.intro]);
+  }, [motion, loopKey, art.intro]);
 
   useEffect(() => {
-    if (motion && oneShot && playerRef.current) playerRef.current.play(oneShot);
+    if (motion && oneShot && oneShotKey && playerRef.current) playerRef.current.play(oneShot);
   }, [motion, oneShot, oneShotKey]);
 
   function onTickle() {
@@ -218,7 +227,7 @@ export function BrotoHero({ variant = 'saudando', title, priority = false, class
   if (!motion) {
     return (
       <span className={className} style={wrapStyle}>
-        <img src={`${CLIP_PATH}${art.still || art.loop}.webp`} alt={label} loading={priority ? 'eager' : 'lazy'} decoding="async" draggable={false} style={fill(style, zoom)} />
+        <img src={`${path}${art.still || art.loop}.webp`} alt={label} loading={priority ? 'eager' : 'lazy'} decoding="async" draggable={false} style={fill(style, zoom)} />
       </span>
     );
   }
@@ -235,13 +244,13 @@ export function BrotoHero({ variant = 'saudando', title, priority = false, class
     >
       <span ref={bodyRef} style={{ position: 'absolute', inset: 0, transformOrigin: '50% 100%' }}>
         {/* Com introdução, o loop fica escondido até ela terminar. */}
-        <video ref={fwdRef} key={`${art.loop}-f`} src={`${CLIP_PATH}${art.loop}.mp4`} poster={`${CLIP_PATH}${art.loop}.webp`} {...video} style={{ ...fill(style, zoom), opacity: art.intro ? 0 : 1 }} />
-        <video ref={revRef} key={`${art.loop}-r`} src={`${CLIP_PATH}${art.loop}-re.mp4`} {...video} style={{ ...fill(style, zoom), opacity: 0 }} />
+        <video ref={fwdRef} key={`${loopKey}-f`} src={`${path}${art.loop}.mp4`} poster={`${path}${art.loop}.webp`} {...video} style={{ ...fill(style, zoom), opacity: art.intro ? 0 : 1 }} />
+        <video ref={revRef} key={`${loopKey}-r`} src={`${path}${art.loop}-re.mp4`} {...video} style={{ ...fill(style, zoom), opacity: 0 }} />
         {shots.map((name) => (
           <video
             key={name}
             ref={(el) => { if (el) shotEls.current[name] = el; else delete shotEls.current[name]; }}
-            src={`${CLIP_PATH}${name}.mp4`}
+            src={`${path}${name}.mp4`}
             {...video}
             style={{ ...fill(style, zoom), opacity: name === art.intro ? 1 : 0 }}
           />
