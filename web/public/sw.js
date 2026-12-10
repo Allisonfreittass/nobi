@@ -8,7 +8,7 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'Nobi';
   event.waitUntil(self.registration.showNotification(title, {
     body: data.body || '',
-    icon: '/icon/nobi-icon-192.png?v=2',
+    icon: '/icon/nobi-icon-192.png?v=3',
     badge: '/badge-96.png',
     tag: data.tag || 'nobi',
     renotify: data.tag === 'reminder',

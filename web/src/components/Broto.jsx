@@ -92,14 +92,14 @@ export function BrotoFace({ size = 40 }) {
   return <img src="/broto/poses/face.webp" width={size} height={size} alt="" aria-hidden="true" loading="lazy" decoding="async" style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />;
 }
 
-/** Ícone do app (só a cabeça, fundo coral). Escolhe o PNG mais próximo do tamanho pedido. */
+/** Ícone do app (o rosto atrás da colina). Escolhe o PNG mais próximo do tamanho pedido. */
 export function BrotoHead({ size = 40, title, basePath = '/icon/' }) {
   const sizes = [24, 32, 40, 48, 64, 120, 152, 167, 180, 192, 512, 1024];
   const want = size * (typeof window !== 'undefined' ? window.devicePixelRatio || 2 : 2);
   const pick = sizes.find((s) => s >= want) || 1024;
   return (
     <img
-      src={`${basePath}nobi-icon-${pick}.png`}
+      src={`${basePath}nobi-icon-${pick}.png?v=3`}
       width={size}
       height={size}
       alt={title ?? ''}
