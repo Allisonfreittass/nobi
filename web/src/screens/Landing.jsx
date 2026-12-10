@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BrotoHead, poseSrc } from '../components/Broto.jsx';
+import { BrotoClip } from '../components/BrotoClip.jsx';
 import { Plant } from '../components/Garden.jsx';
 import Icon from '../components/Icon.jsx';
 import { useMascotMotion } from '../lib/session.jsx';
@@ -58,25 +59,21 @@ function Nav() {
   );
 }
 
-// O Broto do topo: um toque e ele dá risada.
+// O Broto do topo chega pulando, acena e, com um toque, sente cócegas.
 function HeroBroto() {
-  const [laughing, setLaughing] = useState(false);
-  useEffect(() => {
-    if (!laughing) return undefined;
-    const t = setTimeout(() => setLaughing(false), 1400);
-    return () => clearTimeout(t);
-  }, [laughing]);
+  const [taps, setTaps] = useState(0);
   return (
     <div className="lp-star">
       <p className="lp-bubble" aria-hidden="true"><span>Faltam 2.</span> Tô de olho.</p>
-      <button type="button" aria-label={`${MASCOT_NAME}, o urso do ${APP_NAME}. Toque para fazer cócegas.`} onClick={() => setLaughing(true)}>
-        {/* As duas poses ficam carregadas: trocar não pisca */}
-        <img className={`broto-calm ${laughing ? 'is-off' : ''}`} src={poseSrc('wave')} width="574" height="720" alt="" fetchPriority="high" decoding="sync" draggable={false} />
-        <img className={`broto-calm ${laughing ? '' : 'is-off'}`} src={poseSrc('laugh')} width="572" height="720" alt="" draggable={false} />
+      <button type="button" aria-label={`${MASCOT_NAME}, o urso do ${APP_NAME}. Toque para fazer cócegas.`} onClick={() => setTaps((n) => n + 1)}>
+        <BrotoClip loop="aceno" intro="pulinho" tap="cocegas" tapKey={taps} pose={poseSrc('wave')} priority />
       </button>
     </div>
   );
 }
+
+// O título entra palavra por palavra.
+const TITLE = 'Evoluir fica melhor quando é junto.'.split(' ');
 
 function Hero() {
   return (
@@ -85,7 +82,7 @@ function Hero() {
       <div className="lp-wrap">
         <Nav />
         <div className="lp-intro">
-          <h1>Evoluir fica melhor quando é junto.</h1>
+          <h1>{TITLE.map((word, i) => <Fragment key={word}><span style={{ '--i': i }}>{word}</span>{' '}</Fragment>)}</h1>
           <p>Cada meta vira uma planta, com a sua sequência e amigos para celebrar cada passo.</p>
           <div className="lp-ctas">
             <Link to={SIGN_UP} className="lp-btn">Criar conta grátis</Link>
@@ -159,10 +156,10 @@ function Features() {
 }
 
 const MOODS = [
-  { pose: 'laugh', tone: 'mustard', title: 'Comemora', says: 'Nada mal. Vou fingir que nem me emocionei.' },
-  { pose: 'read', tone: 'teal', title: 'Foca', says: 'Pode estudar. Eu viro a página.' },
-  { pose: 'sleep', tone: 'blue', title: 'Descansa', says: 'Fim de semana livre. Eu também durmo.' },
-  { pose: 'sad', tone: 'clay', title: 'Sente saudade', says: 'Sumiu, hein? Guardei seu lugar.' },
+  { pose: 'laugh', clip: 'pulinho', tone: 'mustard', title: 'Comemora', says: 'Nada mal. Vou fingir que nem me emocionei.' },
+  { pose: 'read', clip: 'livro', tone: 'teal', title: 'Foca', says: 'Pode estudar. Eu viro a página.' },
+  { pose: 'sleep', clip: 'cochilo', tone: 'blue', title: 'Descansa', says: 'Fim de semana livre. Eu também durmo.' },
+  { pose: 'sad', clip: 'saudade', tone: 'clay', title: 'Sente saudade', says: 'Sumiu, hein? Guardei seu lugar.' },
 ];
 
 function MeetBroto() {
@@ -175,7 +172,7 @@ function MeetBroto() {
         <div className="lp-moods">
           {MOODS.map((m) => (
             <figure key={m.pose} className="lp-rv">
-              <img src={poseSrc(m.pose)} width="560" height="720" alt="" loading="lazy" decoding="async" draggable={false} />
+              <BrotoClip loop={m.clip} pose={poseSrc(m.pose)} />
               <figcaption className={`lp-block tone-${m.tone}`}><h3>{m.title}</h3><p>“{m.says}”</p></figcaption>
             </figure>
           ))}
@@ -224,7 +221,7 @@ function Night() {
         <Link to={SIGN_UP} className="lp-btn light">Criar conta grátis</Link>
         <div className="lp-sleeper" aria-hidden="true">
           <span className="seedling"><Plant kind="seedling" /></span><span className="sprout"><Plant kind="sprout" /></span><span className="tree"><Plant kind="tree" /></span>
-          <div><p className="lp-bubble">Amanhã eu cobro.</p><img className="broto-calm" src={poseSrc('sleep')} width="543" height="720" alt="" loading="lazy" decoding="async" draggable={false} /></div>
+          <div><p className="lp-bubble">Amanhã eu cobro.</p><BrotoClip loop="cochilo" pose={poseSrc('sleep')} /></div>
         </div>
       </section>
       <footer className="lp-wrap lp-foot">

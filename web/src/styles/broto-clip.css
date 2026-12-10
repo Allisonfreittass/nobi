@@ -1,0 +1,6 @@
+/* A caixa tem a altura do Broto em pé; o quadro do vídeo é maior (516 px para 428 de Broto) por causa do pulo. */
+.broto-clip { position: relative; display: block; aspect-ratio: 340 / 428; pointer-events: none; }
+.broto-clip > img, .broto-clip > canvas { position: absolute; left: 50%; bottom: 0; height: calc(100% * 516 / 428); width: auto; max-width: none; aspect-ratio: 432 / 516; margin: 0; transform: translateX(-50%); }
+.broto-clip > img.pose { height: 100%; aspect-ratio: auto; }
+.broto-clip > video { position: absolute; left: 50%; bottom: 0; width: 1px; height: 1px; opacity: 0; }
+.broto-clip.is-ready > img { visibility: hidden; }

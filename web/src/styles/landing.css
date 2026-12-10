@@ -45,6 +45,10 @@ html:has(.lp) { scroll-behavior: smooth; }
 
 .lp-intro { position: relative; z-index: 2; padding-top: 64px; min-height: 634px; color: var(--lp-green); }
 .lp-intro h1 { font-size: clamp(60px, 6.4vw, 92px); line-height: .96; max-width: 6.8em; }
+.lp-intro h1 span { display: inline-block; animation: lp-word .6s cubic-bezier(.3, 1.4, .5, 1) both; animation-delay: calc(var(--i) * 70ms); transform-origin: 0 100%; }
+.lp.no-mascot-motion h1 span { animation: none; }
+@media (prefers-reduced-motion: reduce) { .lp-intro h1 span { animation: none; } }
+@keyframes lp-word { from { opacity: 0; transform: translateY(.45em) scale(.92); } }
 .lp-intro p { margin-top: 22px; font-size: 20px; max-width: 470px; }
 .lp-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; }
 
@@ -69,8 +73,7 @@ html:has(.lp) { scroll-behavior: smooth; }
 
 .lp-star { --b: min(470px, 34vw); position: absolute; left: 45%; bottom: calc(100% - 9px); height: var(--b); aspect-ratio: 574 / 720; transform: translateX(-50%); }
 .lp-star button { position: absolute; inset: 0; border: 0; padding: 0; background: none; cursor: pointer; }
-.lp-star img { position: absolute; left: 50%; bottom: 0; height: 100%; width: auto; max-width: none; margin-left: calc(var(--b) * -.399); transform-origin: 50% 100%; }
-.lp-star .is-off { opacity: 0; }
+.lp-star .broto-clip { position: absolute; left: 50%; bottom: 0; height: 100%; transform: translateX(-50%); }
 .lp-bubble { position: absolute; z-index: 1; width: max-content; padding: 18px 26px; border-radius: 30px; background: #fff; color: var(--lp-green); font: 800 26px/1.08 var(--nobi-font-display); letter-spacing: -.03em; }
 .lp-star .lp-bubble { right: calc(100% + 12px); top: 30%; border-bottom-right-radius: 6px; }
 .lp-star .lp-bubble span { display: block; }
@@ -114,7 +117,7 @@ html:has(.lp) { scroll-behavior: smooth; }
 .lp-hills.meet { bottom: -126px; height: 560px; }
 .lp-moods { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--lp-gap); margin-top: 60px; }
 .lp-moods figure { display: flex; flex-direction: column; align-items: center; }
-.lp-moods img { position: relative; z-index: 1; height: 290px; width: auto; max-width: 100%; object-fit: contain; object-position: 50% 100%; margin-bottom: -5px; }
+.lp-moods .broto-clip { z-index: 1; height: 290px; margin-bottom: -4px; }
 .lp-moods figcaption { width: 100%; flex: 1; min-height: 170px; padding: 26px 24px; }
 .lp-moods h3 { font-size: 28px; }
 
@@ -136,7 +139,7 @@ html:has(.lp) { scroll-behavior: smooth; }
 .lp-final > p { margin: 18px 0 30px; font-size: 22px; color: #DDE9E0; }
 .lp-sleeper { position: relative; width: 100%; max-width: 1100px; display: flex; justify-content: center; margin-top: 64px; }
 .lp-sleeper > div { position: relative; }
-.lp-sleeper img { display: block; height: 300px; width: auto; transform-origin: 50% 100%; }
+.lp-sleeper .broto-clip { height: 300px; }
 .lp-sleeper .lp-bubble { left: calc(100% + 10px); top: 14px; font-size: 24px; border-bottom-left-radius: 6px; }
 .lp-sleeper > span { position: absolute; bottom: 22px; line-height: 0; }
 .lp-sleeper .seedling { --h: 100px; left: 8%; } .lp-sleeper .sprout { --h: 56px; left: 19%; } .lp-sleeper .tree { --h: 220px; right: -2%; }
@@ -237,7 +240,7 @@ html:has(.lp) { scroll-behavior: smooth; }
   .lp-people { gap: 28px; } .lp-people > span { width: 76px; font-size: 14px; } .lp-people b { font-size: 27px; } .lp-people i { width: 30px; height: 30px; }
   .lp-ranking { margin-inline: -6px; margin-bottom: -8px; } .lp-ranking span { min-height: 56px; padding: 0 22px; } .lp-ranking b { font-size: 20px; }
   .lp-moods { margin-top: 30px; row-gap: 28px; }
-  .lp-moods img { height: 176px; margin-bottom: -3px; }
+  .lp-moods .broto-clip { height: 176px; margin-bottom: -2px; }
   .lp-moods figcaption { min-height: 150px; padding: 20px 16px; }
   .lp-moods h3 { font-size: 20px; } .lp-moods p { font-size: 15px; margin-top: 8px; }
   .lp-hills.meet { bottom: 300px; height: 420px; }
@@ -251,7 +254,7 @@ html:has(.lp) { scroll-behavior: smooth; }
   .lp-final { padding-top: 104px; }
   .lp-final > p { margin: 14px 0 20px; font-size: 16px; }
   .lp-sleeper { margin-top: 128px; }
-  .lp-sleeper img { height: 230px; }
+  .lp-sleeper .broto-clip { height: 230px; }
   .lp-sleeper .lp-bubble { left: auto; right: -50px; top: -58px; font-size: 17px; padding: 12px 17px; border-radius: 20px; border-bottom-left-radius: 4px; }
   .lp-sleeper .seedling { --h: 56px; left: 4%; } .lp-sleeper .sprout { --h: 34px; left: 18%; } .lp-sleeper .tree { --h: 110px; right: 2%; }
   .lp-foot { padding-inline: 24px; font-size: 14px; padding-top: 24px; }
