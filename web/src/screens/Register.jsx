@@ -115,8 +115,7 @@ export default function Register() {
       routed
       onClose={close}
       labelledBy="registrar-titulo"
-      peekCenter
-      peek={<BrotoHero variant="foco" title="Broto concentrado" zoom={1} style={{ width: 'min(220px, 30dvh)', height: 'min(220px, 30dvh)', borderRadius: '50%' }} />}
+      peek={<BrotoHero variant="foco" title="Broto concentrado" style={{ width: 110, height: 110, borderRadius: '28%' }} />}
       header={(
         <div className="row between gap-12">
           <button type="button" className="icon-btn" aria-label="Fechar" onClick={close}><Icon name="close" /></button>

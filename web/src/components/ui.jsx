@@ -104,7 +104,7 @@ let closingSheet = null;
  * Fecha com X, Esc, arrastando para baixo e com o voltar do celular (cada folha aberta
  * ganha uma entrada no histórico).
  */
-export function Sheet({ open, onClose, title, children, labelledBy, routed = false, peek = null, peekCenter = false, header = null }) {
+export function Sheet({ open, onClose, title, children, labelledBy, routed = false, peek = null, header = null }) {
   const dialogRef = useRef(null);
   const sheetRef = useRef(null);
   const boxRef = useRef(null);
@@ -182,7 +182,7 @@ export function Sheet({ open, onClose, title, children, labelledBy, routed = fal
       onMouseDown={(e) => { if (e.target === dialogRef.current) onCloseRef.current?.(); }}
     >
       <div className="sheet-box" ref={boxRef}>
-        {peek && <div className={`sheet-peek${peekCenter ? ' center' : ''}`} aria-hidden="true">{peek}</div>}
+        {peek && <div className="sheet-peek" aria-hidden="true">{peek}</div>}
         <div className="sheet" ref={sheetRef} tabIndex={-1}>
           <div className="sheet-head" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
             <span className="sheet-grip" aria-hidden="true" />

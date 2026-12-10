@@ -6,26 +6,25 @@ import FirstSteps from '../components/FirstSteps.jsx';
 import YearCard from '../components/YearCard.jsx';
 import PairStreaks from '../components/PairStreaks.jsx';
 import PostCard from '../components/PostCard.jsx';
-import GoalCard, { actionFor, valueLine } from '../components/GoalCard.jsx';
+import GoalCard from '../components/GoalCard.jsx';
 import FriendsRing from '../components/FriendsRing.jsx';
 import ChallengeBanner from '../components/ChallengeBanner.jsx';
 import SmartPrompt from '../components/PushPrompt.jsx';
 import WeeklyCard from '../components/WeeklyCard.jsx';
 import { ShieldNotice } from '../components/Shields.jsx';
+import { Logo } from '../components/Logo.jsx';
 import { Avatar, ErrorNote, Skeleton, ProgressBar } from '../components/ui.jsx';
 import { useUnread } from '../components/Layout.jsx';
 import { useLoad, useDesktop, afterCheckin } from '../lib/useLoad.js';
 import { useBroto, useOpenAchievement, useSession } from '../lib/session.jsx';
 import { api } from '../lib/api.js';
-import { CATEGORIES, WEEK, firstName, goalColor, greeting, longToday, signed } from '../lib/format.js';
-import { useCheckin } from '../lib/useCheckin.js';
-import { useStatusBar } from '../lib/statusBar.js';
+import { firstName, greeting, longToday, signed } from '../lib/format.js';
 import { useToast } from '../lib/toast.jsx';
 
-function Bell({ className = '' }) {
+function Bell() {
   const unread = useUnread();
   return (
-    <Link to="/notificacoes" className={`icon-btn ${className}`} aria-label={unread ? `Notificações, ${unread} novas` : 'Notificações'}>
+    <Link to="/notificacoes" className="icon-btn" aria-label={unread ? `Notificações, ${unread} novas` : 'Notificações'}>
       <Icon name="bell" />
       {unread > 0 && <span className="dot" />}
     </Link>
@@ -62,130 +61,48 @@ function EmptyFeed() {
   );
 }
 
-/** Sequência geral (maior sequência em dias entre os objetivos) e a semana somando todos eles. */
-function StreakCard({ goals }) {
-  const days = goals.filter((g) => g.streak?.unit === 'days');
-  const current = Math.max(0, ...days.map((g) => g.streak.current));
-  const best = Math.max(current, ...days.map((g) => g.streak.best || 0));
-  const dates = goals[0]?.status.last7 || [];
-  const week = dates.map(({ date }, i) => {
-    const states = goals.map((g) => g.status.last7?.[i]?.state);
-    return { date, ok: states.includes('done'), today: i === dates.length - 1 };
-  });
-  return (
-    <section className="card home-streak" aria-label="Sua sequência">
-      <div className="row between gap-12">
-        <span className="row gap-10">
-          <span className="home-flame" aria-hidden="true"><Icon name="flame" size={16} /></span>
-          <b>{current} {current === 1 ? 'dia seguido' : 'dias seguidos'}</b>
-        </span>
-        {best > 0 && <span className="t-14 muted">recorde {best}</span>}
-      </div>
-      <ol className="home-week" aria-label="Últimos 7 dias">
-        {week.map((d) => {
-          const wd = WEEK.find((w) => w.d === new Date(`${d.date}T12:00`).getDay());
-          return (
-            <li key={d.date}>
-              <span aria-hidden="true">{wd?.short}</span>
-              <span className={`home-dot ${d.ok ? 'ok' : ''} ${d.today ? 'today' : ''}`}>
-                {d.ok && <Icon name="check" size={16} stroke={3} />}
-              </span>
-              <span className="sr-only">{wd?.full}{d.today ? ' (hoje)' : ''}: {d.ok ? 'feito' : 'sem registro'}</span>
-            </li>
-          );
-        })}
-      </ol>
-    </section>
-  );
-}
-
-/** Objetivo de hoje em uma linha, com a caixinha de check-in. */
-function TodayGoal({ goal, onChange, onDone }) {
-  const { me } = useSession();
-  const toast = useToast();
-  const navigate = useNavigate();
-  const { checkin, undo } = useCheckin(onChange);
-  const [busy, setBusy] = useState(false);
-  const g = { ...goal, meId: me.id };
-  const act = actionFor(g);
-  const [value] = valueLine(g);
-  const cat = CATEGORIES[g.category] || CATEGORIES.objetivo;
-  const locked = act.done && g.kind === 'count';
-  async function run() {
-    if (act.kind === 'link') { navigate(act.to); return; }
-    setBusy(true);
-    try {
-      if (act.kind === 'undo') await undo(goal);
-      else { onDone(); await checkin(g, act.body); }
-    } catch (e) { toast(e.message); } finally { setBusy(false); }
-  }
-  return (
-    <li className="home-goal">
-      <i style={{ background: goalColor(goal.color) }} aria-hidden="true" />
-      <Link to={`/metas/${goal.id}`}>
-        <b>{goal.title}</b>
-        <span>{cat.label} · {value}</span>
-      </Link>
-      <button type="button" className="home-chk" aria-pressed={Boolean(act.done)} disabled={busy || locked}
-        aria-label={act.done ? `${goal.title}: ${act.label}` : `${act.label}: ${goal.title}`} onClick={run}>
-        <span>{act.done && <Icon name="check" size={16} stroke={3} />}</span>
-      </button>
-    </li>
-  );
-}
-
 function MobileFeed() {
-  useStatusBar('#FE5442'); // topo no palco do Broto
   const { me } = useSession();
   const home = useLoad('/home');
   const goals = useLoad('/goals');
   const feed = usePosts();
-  const [jump, setJump] = useState(0);
   const list = goals.data || [];
   const daily = list.filter((g) => g.kind !== 'project' && !g.shared?.tasks?.length);
-  const today = daily.filter((g) => g.status.activeToday || g.status.doneToday);
   const pending = daily.filter((g) => g.status.activeToday && !g.status.periodDone).length;
-  const update = (g) => goals.setData((l) => l.map((x) => (x.id === g.id ? g : x)));
   return (
-    <>
-      <header className="stage home-stage">
-        <div className="stage-video home-video">
-          {/* Toque no rosto: cócegas. Cada check-in daqui faz o pulinho. */}
-          <BrotoHero variant="rosto" tickle oneShot="pulinho" oneShotKey={jump} style={{ width: '100%', height: '100%' }} />
-        </div>
-        <Bell className="home-bell" />
-        <div className="home-hello">
-          <small>{longToday()}</small>
-          <h1>{greeting()}, {firstName(me.name)}.</h1>
-        </div>
+    <div className="screen">
+      <header className="screen-head">
+        <Logo size={34} />
+        <Bell />
       </header>
-      <div className="screen home-sheet">
-        <ErrorNote error={goals.error} onRetry={goals.reload} />
-        {goals.loading && !goals.data && <Skeleton height={130} />}
-        {daily.length > 0 && <StreakCard goals={daily} />}
-        {today.length > 0 && (
-          <>
-            <h2 className="home-h2">Hoje <small>{pending ? `${pending === 1 ? 'falta' : 'faltam'} ${pending}` : 'dia completo'}</small></h2>
-            <ul className="home-goals">
-              {today.map((g) => <TodayGoal key={g.id} goal={g} onChange={update} onDone={() => setJump((n) => n + 1)} />)}
-            </ul>
-          </>
-        )}
-        <FirstSteps />
-        <ShieldNotice />
-        <YearCard />
-        <WeeklyCard />
-        <SmartPrompt />
-        {home.data ? <FriendsRing ring={home.data.ring} /> : <Skeleton height={80} />}
-        <PairStreaks />
-        {home.data?.challenge && <ChallengeBanner c={home.data.challenge} />}
-        <ErrorNote error={feed.error} onRetry={feed.reload} />
-        {feed.loading && !feed.data && <><Skeleton height={260} /><Skeleton height={220} /></>}
-        {feed.data && feed.posts.length === 0 && <EmptyFeed />}
-        {feed.posts.map((p) => <PostCard key={p.id} post={p} onDelete={feed.remove} />)}
-        {feed.cursor && <button type="button" className="btn btn-outline block" onClick={feed.loadMore}>Ver mais</button>}
-      </div>
-    </>
+      <Link to="/metas" className="hero-stage" style={{ display: 'flex', alignItems: 'stretch', minHeight: 132, textDecoration: 'none' }} aria-label="Ver suas metas de hoje">
+        <span className="stack" style={{ justifyContent: 'center', gap: 2, padding: '18px 0 18px 18px', flex: 1, minWidth: 0 }}>
+          <span className="t-14" style={{ color: 'rgba(20,18,24,.65)', fontWeight: 600 }}>{longToday()}</span>
+          <span className="title" style={{ fontSize: '1.5rem', color: 'var(--nobi-tinta)' }}>{greeting()}, {firstName(me.name)}.</span>
+          {goals.data && (
+            <span className="t-14" style={{ color: 'var(--nobi-tinta)', fontWeight: 600 }}>
+              {pending ? `${pending === 1 ? 'Falta' : 'Faltam'} ${pending} hoje.` : 'Dia completo!'}
+            </span>
+          )}
+        </span>
+        <span style={{ width: 150, flexShrink: 0, overflow: 'hidden', display: 'block' }} aria-hidden="true">
+          <BrotoHero variant="repouso" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 18%' }} />
+        </span>
+      </Link>
+      <FirstSteps />
+      <ShieldNotice />
+      <YearCard />
+      <WeeklyCard />
+      <SmartPrompt />
+      {home.data ? <FriendsRing ring={home.data.ring} /> : <Skeleton height={80} />}
+      <PairStreaks />
+      {home.data?.challenge && <ChallengeBanner c={home.data.challenge} />}
+      <ErrorNote error={feed.error} onRetry={feed.reload} />
+      {feed.loading && !feed.data && <><Skeleton height={260} /><Skeleton height={220} /></>}
+      {feed.data && feed.posts.length === 0 && <EmptyFeed />}
+      {feed.posts.map((p) => <PostCard key={p.id} post={p} onDelete={feed.remove} />)}
+      {feed.cursor && <button type="button" className="btn btn-outline block" onClick={feed.loadMore}>Ver mais</button>}
+    </div>
   );
 }
 

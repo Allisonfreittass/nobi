@@ -68,7 +68,7 @@ function AppleButton({ clientId, onToken, onError }) {
 }
 
 export default function Login() {
-  useStatusBar('#FE5442'); // topo no palco do Broto: faixa do relógio na mesma cor
+  useStatusBar('#FF5B2E'); // topo colorido: faixa do relógio na mesma cor
   const { signIn } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -130,19 +130,18 @@ export default function Login() {
   const title = { signup: 'Criar conta', forgot: 'Esqueci a senha', email: 'Entrar com e-mail' }[mode];
 
   return (
-    <div className="stage auth">
-      <div className="auth-hero">
-        <div className="stage-video auth-video">
-          {/* Toque no rosto: cócegas */}
-          <BrotoHero variant="rostoSaudando" title={`${APP_NAME}: o Broto acenando`} priority tickle style={{ width: '100%', height: '100%' }} />
-          <div className="auth-brand">
-            <h1 className="display">{APP_NAME}<span>.</span></h1>
-            <p>{BRAND_LINE[0]}<br />{BRAND_LINE[1]}</p>
-          </div>
+    <div className="block-brasa" style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
+      <div className="stack center gap-18" style={{ flex: 1, justifyContent: 'flex-end', padding: 'calc(48px + env(safe-area-inset-top)) 24px 28px' }}>
+        <div style={{ width: 220, height: 220, borderRadius: '28%', overflow: 'hidden', flexShrink: 0 }}>
+          <BrotoHero variant="saudando" title={`${APP_NAME}: o Broto acenando`} priority tickle style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        </div>
+        <div className="stack center gap-8">
+          <h1 className="display t-64">{APP_NAME}<span style={{ color: 'var(--nobi-creme)' }}>.</span></h1>
+          <p className="title t-22" style={{ fontWeight: 600 }}>{BRAND_LINE[0]}<br />{BRAND_LINE[1]}</p>
         </div>
       </div>
 
-      <div className="auth-sheet">
+      <div style={{ background: 'var(--nobi-bg)', color: 'var(--nobi-text)', borderRadius: '32px 32px 0 0', padding: '24px 20px calc(28px + env(safe-area-inset-bottom))' }}>
         <div className="stack gap-12" style={{ maxWidth: 440, margin: '0 auto' }}>
           {mode === 'social' ? (
             <>

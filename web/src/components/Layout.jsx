@@ -6,32 +6,32 @@ import { api } from '../lib/api.js';
 import { useLoad } from '../lib/useLoad.js';
 
 const NAV = [
-  { to: '/', label: 'Início', icon: 'home', end: true },
+  { to: '/', label: 'Feed', icon: 'home', end: true },
   { to: '/comunidade', label: 'Comunidade', icon: 'users' },
   { to: '/metas', label: 'Metas', icon: 'target' },
   { to: '/perfil', label: 'Perfil', icon: 'user' },
 ];
 
-/** Barra de abas (protótipo dez/2026): Início, Metas, "+" no meio, Comunidade e Perfil. */
+/** Barra de abas flutuante (DESIGN.md 8.3): pílula destacada da borda, aba ativa marcada, "+" separado. */
 function BottomNav() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [home, community, goals, profile] = NAV;
-  const tab = (it) => (
-    <NavLink key={it.to} to={it.to} end={it.end} aria-label={it.label}
-      className={({ isActive }) => `tab ${!isActive && it.to === '/metas' && location.pathname.startsWith('/treinos') ? 'active' : ''}`}>
-      <Icon name={it.icon} size={24} />
-    </NavLink>
-  );
   return (
     <nav className="tabbar" aria-label="Principal">
-      {tab(home)}
-      {tab(goals)}
+      <ul className="tabbar-pill">
+        {NAV.map((it) => (
+          <li key={it.to}>
+            <NavLink to={it.to} end={it.end} aria-label={it.label}
+              className={({ isActive }) => `tab ${!isActive && it.to === '/metas' && location.pathname.startsWith('/treinos') ? 'active' : ''}`}>
+              <Icon name={it.icon} size={22} />
+              <span className="tab-label">{it.label}</span>
+            </NavLink>
+          </li>
+        ))}
+      </ul>
       <button type="button" className="tabbar-fab" aria-label="Registrar" onClick={() => navigate('/registrar', { state: { backgroundLocation: location } })}>
         <Icon name="plus" size={26} stroke={2.6} />
       </button>
-      {tab(community)}
-      {tab(profile)}
     </nav>
   );
 }
