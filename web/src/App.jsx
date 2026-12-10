@@ -1,9 +1,8 @@
 import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Layout from './components/Layout.jsx';
-import Broto, { preloadBroto, BrotoHero } from './components/Broto.jsx';
-import { brotoOf, useSession } from './lib/session.jsx';
-import { useStatusBar } from './lib/statusBar.js';
+import { preloadBroto, BrotoPose } from './components/Broto.jsx';
+import { useSession } from './lib/session.jsx';
 import Login from './screens/Login.jsx';
 import Landing from './screens/Landing.jsx';
 import { useEffect, useRef } from 'react';
@@ -88,20 +87,13 @@ import Goals from './screens/Goals.jsx';
 
 function Splash() {
   const { bootError, refresh } = useSession();
-  useStatusBar('#FF5B2E'); // topo coral também na abertura do app
   return (
-    <div className="block-brasa stack center gap-16" style={{ minHeight: '100dvh', justifyContent: 'center', padding: 24 }} aria-busy={!bootError}>
-      {bootError ? (
-        <span className="broto-plate round"><Broto size={110} expression="saudade" title="Broto com saudade: sem conexão" priority /></span>
-      ) : (
-        <div style={{ width: 160, height: 160, borderRadius: '28%', overflow: 'hidden' }}>
-          <BrotoHero variant="repouso" title="Carregando" priority style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        </div>
-      )}
+    <div className="splash stack center gap-16" aria-busy={!bootError}>
+      <BrotoPose pose={bootError ? 'sad' : 'still'} height={200} title={bootError ? 'Broto com saudade: sem conexão' : 'Carregando'} priority />
       {bootError && (
         <>
           <p className="title t-20" style={{ textAlign: 'center' }}>Não deu para conectar.</p>
-          <button type="button" className="btn btn-dark" style={{ background: 'var(--nobi-tinta)', color: '#FFFFFF' }} onClick={refresh}>Tentar de novo</button>
+          <button type="button" className="btn btn-dark" onClick={refresh}>Tentar de novo</button>
         </>
       )}
     </div>
@@ -131,7 +123,7 @@ function PendingInvite() {
   const navigate = useNavigate();
   useEffect(() => {
     if (!me) return;
-    acceptPendingInvite().then((inviter) => inviter && toast(`Agora você e ${inviter.name.split(' ')[0]} são amigos.`));
+    acceptPendingInvite().then((inviter) => inviter && toast(`Agora você e ${inviter.name.split(' ')[0]} se acompanham.`));
     // Veio pelo link de um grupo e tocou em criar conta/entrar: já entra no grupo que escolheu
     acceptPendingGroupInvite().then((c) => {
       if (!c) return;
@@ -156,7 +148,7 @@ function ComebackGate() {
   useEffect(() => {
     if (!comeback || shown.current || NO_COMEBACK.some((p) => location.pathname.startsWith(p))) return;
     shown.current = true;
-    preloadBroto([{ expression: 'saudade', stage: brotoOf(me).stage }]);
+    preloadBroto([{ pose: 'still' }]);
     navigate('/que-bom-te-ver', { state: { from: location } });
   }, [comeback, location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;

@@ -1,0 +1,70 @@
+/* Nobi — estilos da seção perfil no visual do jardim. Base em garden.css. */
+
+/* Botões */
+.pf-btn-card { background: var(--nobi-card); color: var(--nobi-text); }
+/* Vermelho cheio com letra branca: o mesmo de dia e de noite (--nobi-danger à noite é claro, só para texto) */
+.pf-btn-danger, .pf-count.danger { background: #A3261B; color: #FFFFFF; }
+.pf-danger { color: var(--nobi-danger) !important; }
+.pf-title-btn { min-height: 44px; margin: -12px 0; padding: 0; border: none; background: none; font-weight: 600; color: inherit; }
+.pf-more { margin: -10px -12px -10px 0; }
+.pf-step { background: var(--nobi-mark); }
+.pf-step:disabled { opacity: 0.35; }
+
+/* Cabeçalho e ações do perfil */
+.pf-follows { display: flex; flex-wrap: wrap; column-gap: 12px; color: var(--nobi-text); font-weight: 500; }
+.pf-follows > a { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.pf-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-actions > .btn { flex: 1 1 140px; min-height: 54px; padding: 0 12px; }
+.pf-tag { padding: 6px 12px; border-radius: 16px; background: var(--nobi-mark); color: var(--nobi-text); font-size: var(--nobi-text-sm); font-weight: 600; }
+
+/* Jardim do mês sobre cartão do tema */
+.pf-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.pf-month > b { text-align: center; font-size: var(--nobi-text-sm); font-weight: 500; color: var(--nobi-text-muted); }
+.pf-month > span { aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--nobi-mark); display: flex; align-items: flex-end; justify-content: center; }
+.pf-month > .grown { background: var(--nobi-heat-1); }
+.pf-month > .future { background: none; box-shadow: inset 0 0 0 1.5px var(--nobi-track); }
+:root[data-theme='dark'] .pf-month { --plant-leaf: #7CC873; --plant-stem: #A6D98F; }
+
+/* Conquistas */
+.pf-awards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pf-awards > .block { align-items: center; text-align: center; gap: 6px; padding: 16px 8px 14px; border-radius: 26px; line-height: 1.25; overflow-wrap: anywhere; }
+.pf-award-art { width: 56px; height: 56px; border-radius: 20px; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; background: var(--block-light); }
+.pf-awards > .tone-card .pf-award-art { align-items: center; color: var(--nobi-text-secondary); }
+
+/* Editar perfil */
+.pf-chips .chip:not([aria-pressed='true']) { background: var(--nobi-mark); }
+
+/* Configurações */
+.pf-pick .select-row { min-height: 46px; padding: 0; }
+.pf-pick .select-row label > span:first-child { font-size: var(--nobi-text-lg); font-weight: 600 !important; line-height: 1.25; }
+.pf-time { width: 116px; min-height: 44px; height: 44px; padding: 0 10px; }
+.pf-time:disabled { opacity: 0.55; }
+.pf-long .select-row > span[aria-hidden] { max-width: 50%; overflow: hidden; text-overflow: ellipsis; }
+
+/* Estante */
+.pf-book { flex-direction: row; gap: 16px; align-items: flex-start; }
+.pf-cover { flex-shrink: 0; object-fit: cover; overflow: hidden; display: flex; align-items: flex-end; }
+img.pf-cover { display: block; background: var(--nobi-track); }
+.pf-cover > .title { padding: 9px; font-weight: 800; line-height: 1.1; max-height: 100%; overflow: hidden; overflow-wrap: anywhere; }
+.pf-covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px 8px; }
+.pf-want { border: none; background: none; padding: 0; min-width: 0; color: inherit; text-align: left; display: flex; flex-direction: column; gap: 6px; transition: transform 120ms; }
+.pf-want:active { transform: scale(0.98); }
+.pf-want > .pf-cover { width: 100% !important; height: auto !important; aspect-ratio: 104 / 150; }
+.pf-want > .t-13 { padding: 0 4px; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.pf-menu .list-row { font-size: var(--nobi-text-lg); font-weight: 600; }
+
+/* Resumo da semana e Seu ano */
+.pf-story { width: min(100%, 366px); aspect-ratio: 9 / 16; align-self: center; border-radius: var(--nobi-radius-card); }
+.pf-seg .segmented { background: var(--nobi-field); }
+
+/* Guarda-roupa */
+.pf-closet-broto { align-self: center; margin-bottom: -5px; z-index: 1; }
+.pf-acc { position: relative; flex-shrink: 0; overflow: hidden; display: inline-block; }
+.pf-acc > img { position: absolute; max-width: none; }
+.pf-acc.tone-card { background: #FFFFFF; }
+.pf-acc.locked > img { filter: grayscale(1); opacity: 0.45; }
+
+/* Denunciar e moderação */
+.pf-radio { width: 24px; height: 24px; margin: 0; flex-shrink: 0; accent-color: var(--nobi-solid); }
+.pf-report .block-inner .muted { color: var(--nobi-text-secondary); }
+.pf-count { padding: 4px 10px; border-radius: 12px; white-space: nowrap; font-size: var(--nobi-text-sm); font-weight: 600; background: var(--nobi-mark); color: var(--nobi-text); }

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 // Cor da faixa atrás do relógio/notch (iPhone com o app instalado) e do theme-color.
-// Telas com topo colorido (Login, Conquista, Desafio) avisam a cor; as demais usam o fundo do app.
+// O padrão é a cor do céu do jardim; só telas sem o jardim no topo avisam outra cor.
 const stack = [];
 
 function apply() {
@@ -9,11 +9,11 @@ function apply() {
   const color = stack[stack.length - 1];
   if (color) root.style.setProperty('--nobi-statusbar', color);
   else root.style.removeProperty('--nobi-statusbar');
-  const resolved = getComputedStyle(root).getPropertyValue(color ? '--nobi-statusbar' : '--nobi-bg').trim();
+  const resolved = getComputedStyle(root).getPropertyValue(color ? '--nobi-statusbar' : '--nobi-sky-top').trim();
   if (resolved) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved);
 }
 
-/** Use em telas cujo topo não é o fundo padrão. Ex.: useStatusBar('#FF5B2E') */
+/** Use em telas cujo topo não é o céu do jardim. Ex.: useStatusBar('#F7F5F0') */
 export function useStatusBar(color) {
   useEffect(() => {
     if (!color) return undefined;

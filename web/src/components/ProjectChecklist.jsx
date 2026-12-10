@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useOpenAchievement } from '../lib/session.jsx';
 import Icon from './Icon.jsx';
+import { Block } from './Garden.jsx';
 import { CheckCircle, shortDay } from './metas/parts.jsx';
 import { api } from '../lib/api.js';
 import { useToast } from '../lib/toast.jsx';
 import { afterCheckin, invalidateLoad } from '../lib/useLoad.js';
+import { goalColor } from '../lib/format.js';
 
 /** Reordenar arrastando pela alça (funciona com dedo e mouse). */
 function useSortable(items, setItems, onCommit) {
@@ -43,7 +45,7 @@ function useSortable(items, setItems, onCommit) {
 // mínima própria e vazava por cima do chip "Marco" ao lado, roubando o toque.
 function DateChip({ value, onChange, label }) {
   return (
-    <label className="chip sm date-chip" style={{ boxShadow: value ? undefined : 'inset 0 0 0 1px var(--nobi-border)', color: value ? 'var(--nobi-text)' : 'var(--nobi-text-muted)' }}>
+    <label className={`chip date-chip ${value ? '' : 'empty-date'}`}>
       <Icon name="calendar" size={14} />{value ? shortDay(value) : 'data'}
       <input type="date" value={value || ''} aria-label={label} onChange={(e) => onChange(e.target.value || null)} />
     </label>
@@ -118,26 +120,24 @@ export default function ProjectChecklist({ goal, onGoal }) {
   const top = useSortable(steps, setSteps, commitOrder);
 
   return (
-    <section className="card stack gap-8" aria-label="Etapas do projeto">
+    <Block tone="card" className="on-card project-steps" aria-label="Etapas do projeto">
       <div className="row between">
-        <h2 className="title t-18">Etapas do projeto</h2>
-        {goal.taskProgress?.total > 0 && <span className="t-13 muted">{goal.taskProgress.done} de {goal.taskProgress.total}</span>}
+        <h2 className="title t-22" style={{ fontWeight: 800 }}>Etapas do projeto</h2>
+        {goal.taskProgress?.total > 0 && <span className="t-14 strong muted">{goal.taskProgress.done} de {goal.taskProgress.total}</span>}
       </div>
       <ol className="checklist" ref={top.listRef}>
         {steps.map((s, i) => (
           <li key={s.id} data-sort className="stack">
             <div className="checklist-row">
               <button type="button" className="drag-handle" aria-label={`Arrastar ${s.title}`} {...top.handleProps(i)}><Icon name="grip" size={18} /></button>
-              <CheckCircle done={s.done} onClick={() => (s.children.length ? toast('Essa etapa fica feita quando todas as subetapas estiverem feitas.') : toggle(s))} label={`${s.done ? 'Desfazer' : 'Concluir'} ${s.title}`} color={goal.color === '#141218' ? 'var(--nobi-goal-ink)' : goal.color} />
-              <div className="grow stack" style={{ gap: 4, minWidth: 0 }}>
-                <Title task={s} onRename={(title) => patch(s, { title })} />
-                <div className="row gap-6 wrap">
-                  <DateChip value={s.dueDate} onChange={(d) => patch(s, { dueDate: d })} label={`Data de ${s.title}`} />
-                  <button type="button" className="chip sm" aria-pressed={s.isMilestone} onClick={() => patch(s, { isMilestone: !s.isMilestone })}><Icon name="flag" size={14} />Marco</button>
-                  <button type="button" className="chip sm" onClick={() => { setSubFor(subFor === s.id ? null : s.id); setNewSub(''); }}><Icon name="plus" size={14} />subetapa</button>
-                </div>
-              </div>
-              <button type="button" className="icon-btn plain" aria-label={`Remover ${s.title}`} onClick={() => remove(s)} style={{ width: 36 }}><Icon name="close" size={16} /></button>
+              <CheckCircle done={s.done} onClick={() => (s.children.length ? toast('Essa etapa fica feita quando todas as subetapas estiverem feitas.') : toggle(s))} label={`${s.done ? 'Desfazer' : 'Concluir'} ${s.title}`} color={goalColor(goal.color)} />
+              <div className="grow stack" style={{ minWidth: 0 }}><Title task={s} onRename={(title) => patch(s, { title })} /></div>
+              <button type="button" className="icon-btn plain" aria-label={`Remover ${s.title}`} onClick={() => remove(s)}><Icon name="close" size={16} /></button>
+            </div>
+            <div className="step-chips">
+              <DateChip value={s.dueDate} onChange={(d) => patch(s, { dueDate: d })} label={`Data de ${s.title}`} />
+              <button type="button" className="chip" aria-pressed={s.isMilestone} onClick={() => patch(s, { isMilestone: !s.isMilestone })}><Icon name="flag" size={14} />Marco</button>
+              <button type="button" className="chip" aria-expanded={subFor === s.id} onClick={() => { setSubFor(subFor === s.id ? null : s.id); setNewSub(''); }}><Icon name="plus" size={14} />Subetapa</button>
             </div>
             {(s.children.length > 0 || subFor === s.id) && (
               <SubList parent={s} goal={goal} setSteps={setSteps} onToggle={toggle} onPatch={patch} onRemove={remove} commitOrder={commitOrder}
@@ -151,8 +151,8 @@ export default function ProjectChecklist({ goal, onGoal }) {
           <input className="input" value={newStep} maxLength={120} onChange={(e) => setNewStep(e.target.value)} placeholder="Adicionar etapa" /></label>
         <button type="submit" className="btn btn-dark sm" disabled={!newStep.trim()}>Adicionar</button>
       </form>
-      <p className="t-12 muted">Dois níveis no máximo: etapa e subetapa. Concluir um marco vira comemoração.</p>
-    </section>
+      <p className="t-14 muted">Dois níveis no máximo: etapa e subetapa. Concluir um marco vira comemoração.</p>
+    </Block>
   );
 }
 
@@ -166,19 +166,19 @@ function SubList({ parent, goal, setSteps, onToggle, onPatch, onRemove, commitOr
         {children.map((c, i) => (
           <li key={c.id} data-sort className="checklist-row">
             <button type="button" className="drag-handle" aria-label={`Arrastar ${c.title}`} {...sort.handleProps(i)}><Icon name="grip" size={16} /></button>
-            <CheckCircle done={c.done} onClick={() => onToggle(c)} label={`${c.done ? 'Desfazer' : 'Concluir'} ${c.title}`} color={goal.color === '#141218' ? 'var(--nobi-goal-ink)' : goal.color} />
+            <CheckCircle done={c.done} onClick={() => onToggle(c)} label={`${c.done ? 'Desfazer' : 'Concluir'} ${c.title}`} color={goalColor(goal.color)} />
             <div className="grow stack" style={{ gap: 4, minWidth: 0 }}>
               <Title task={c} onRename={(title) => onPatch(c, { title })} />
               <div className="row gap-6"><DateChip value={c.dueDate} onChange={(d) => onPatch(c, { dueDate: d })} label={`Data de ${c.title}`} /></div>
             </div>
-            <button type="button" className="icon-btn plain" aria-label={`Remover ${c.title}`} onClick={() => onRemove(c)} style={{ width: 36 }}><Icon name="close" size={16} /></button>
+            <button type="button" className="icon-btn plain" aria-label={`Remover ${c.title}`} onClick={() => onRemove(c)}><Icon name="close" size={16} /></button>
           </li>
         ))}
       </ol>
       {adding && (
-        <form className="row gap-8" onSubmit={onAdd} style={{ paddingLeft: 36 }}>
+        <form className="row gap-8" onSubmit={onAdd}>
           <label className="grow"><span className="sr-only">Nova subetapa de {parent.title}</span>
-            <input className="input" autoFocus value={newSub} maxLength={120} onChange={(e) => setNewSub(e.target.value)} placeholder="Nova subetapa" style={{ minHeight: 44 }} /></label>
+            <input className="input" autoFocus value={newSub} maxLength={120} onChange={(e) => setNewSub(e.target.value)} placeholder="Nova subetapa" /></label>
           <button type="submit" className="btn btn-soft sm" disabled={!newSub.trim()}>Adicionar</button>
         </form>
       )}

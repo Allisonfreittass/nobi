@@ -2,18 +2,24 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from './Icon.jsx';
-import Broto from './Broto.jsx';
 import InviteSheet from './InviteSheet.jsx';
-import { ProgressBar } from './ui.jsx';
+import { Dot, GroupTitle } from './Garden.jsx';
 import { api } from '../lib/api.js';
 import { useLoad } from '../lib/useLoad.js';
-import { useBroto, useSession } from '../lib/session.jsx';
+import { useSession } from '../lib/session.jsx';
 import { shareInvite } from '../lib/invite.js';
 import { ClubTile, useJoin } from '../screens/community/parts.jsx';
 
+const LOOK = {
+  goal: ['mustard', 'target', 'Pode ser pequena'],
+  checkin: ['clay', 'check', 'Leva uns segundos'],
+  follow: ['blue', 'users', 'Senão o feed é só eu falando'],
+  club: ['sage', 'globe', 'Tem gente com a mesma meta'],
+  friend: ['teal', 'send', 'Vocês acompanham a evolução um do outro'],
+};
+
 export default function FirstSteps() {
   const { me } = useSession();
-  const broto = useBroto();
   const { data, setData, reload } = useLoad('/home/onboarding');
   const [invite, setInvite] = useState(false);
   const { join, busy } = useJoin(() => reload());
@@ -28,51 +34,54 @@ export default function FirstSteps() {
   }
   const clubStep = data.steps.find((s) => s.id === 'club');
   return (
-    <section className="card stack gap-12" aria-label="Primeiros passos">
-      <div className="row gap-12">
-        <span style={{ flexShrink: 0 }}><Broto size={64} expression="padrao" {...broto} shadow={false} /></span>
-        <div className="stack grow" style={{ gap: 4 }}>
-          <h2 className="title t-18">Primeiros passos</h2>
-          <span className="t-13 secondary">{done} de {data.steps.length}. Junto é mais fácil: o feed ganha vida com amigos e clubes.</span>
-          <ProgressBar value={done / data.steps.length} height={6} label="Primeiros passos feitos" />
-        </div>
-        <button type="button" className="icon-btn plain" aria-label="Fechar primeiros passos" onClick={dismiss} style={{ alignSelf: 'flex-start' }}><Icon name="close" size={18} /></button>
-      </div>
-      <ol className="card flush card-list" style={{ listStyle: 'none', margin: 0, padding: 0, background: 'var(--nobi-bg)' }}>
+    <section className="stack gap-8" aria-label="Primeiros passos">
+      <GroupTitle right={(
+        <span className="row gap-4">
+          {done} de {data.steps.length}
+          <button type="button" className="icon-btn plain" style={{ margin: '-12px -12px -12px 0' }} aria-label="Fechar primeiros passos" onClick={dismiss}><Icon name="close" size={18} /></button>
+        </span>
+      )}>Primeiros passos</GroupTitle>
+      <ol className="list-card">
         {data.steps.map((s) => {
+          const [tone, icon, sub] = LOOK[s.id] || ['sand', 'sprout', null];
           const body = (
             <>
-              <span className={`first-step-check${s.done ? ' on' : ''}`} aria-hidden="true">{s.done && <Icon name="check" size={14} stroke={3} />}</span>
-              <span className="t-15 grow" style={{ fontWeight: 600, textDecoration: s.done ? 'line-through' : 'none', color: s.done ? 'var(--nobi-text-muted)' : undefined }}>{s.label}</span>
-              {!s.done && <Icon name="chevron" size={16} />}
+              <Dot tone={s.done ? 'mark' : tone} icon={s.done ? 'check' : icon} />
+              <span className="grow stack" style={{ gap: 1 }}>
+                <span className={`t-16 ${s.done ? 'muted' : ''}`} style={{ fontWeight: 600, textDecoration: s.done ? 'line-through' : 'none' }}>{s.label}</span>
+                {!s.done && sub && <span className="t-14 muted">{sub}</span>}
+              </span>
+              {!s.done && <Icon name="chevron" size={20} />}
               <span className="sr-only">{s.done ? 'feito' : 'a fazer'}</span>
             </>
           );
           return (
             <li key={s.id}>
-              {s.done ? <div className="list-row" style={{ minHeight: 52 }}>{body}</div>
-                : s.to ? <Link to={s.to} className="list-row" style={{ minHeight: 52 }}>{body}</Link>
-                  : <button type="button" className="list-row" style={{ minHeight: 52 }} onClick={callFriend}>{body}</button>}
+              {s.done ? <div className="list-row">{body}</div>
+                : s.to ? <Link to={s.to} className="list-row">{body}</Link>
+                  : <button type="button" className="list-row" onClick={callFriend}>{body}</button>}
             </li>
           );
         })}
       </ol>
       {!clubStep?.done && data.clubs?.length > 0 && (
-        <div className="stack gap-8">
-          <span className="t-14 strong">Clubes para começar</span>
-          {data.clubs.map((c) => (
-            <div key={c.id} className="row gap-12">
-              <Link to={`/clubes/${c.slug}`} className="row gap-12 grow" style={{ minWidth: 0 }}>
-                <ClubTile club={c} size={40} />
-                <span className="stack grow" style={{ gap: 1, minWidth: 0 }}>
-                  <span className="t-14 strong ellipsis">{c.name}</span>
-                  <span className="t-12 secondary ellipsis">{[c.tags, c.city].filter(Boolean).join(' · ')}</span>
-                </span>
-              </Link>
-              <button type="button" className="btn sm btn-dark" style={{ flexShrink: 0 }} disabled={busy} onClick={() => join(c)}>Entrar</button>
-            </div>
-          ))}
-        </div>
+        <>
+          <GroupTitle as="h3">Clubes para começar</GroupTitle>
+          <div className="list-card">
+            {data.clubs.map((c) => (
+              <div key={c.id} className="list-row">
+                <Link to={`/clubes/${c.slug}`} className="row gap-12 grow">
+                  <ClubTile club={c} size={46} />
+                  <span className="stack grow" style={{ gap: 1 }}>
+                    <span className="t-16 ellipsis" style={{ fontWeight: 600 }}>{c.name}</span>
+                    <span className="t-14 muted ellipsis">{[c.tags, c.city].filter(Boolean).join(' · ')}</span>
+                  </span>
+                </Link>
+                <button type="button" className="btn sm btn-dark" disabled={busy} aria-label={`Entrar em ${c.name}`} onClick={() => join(c)}>Entrar</button>
+              </div>
+            ))}
+          </div>
+        </>
       )}
       <InviteSheet open={invite} onClose={() => setInvite(false)} username={me.username} />
     </section>

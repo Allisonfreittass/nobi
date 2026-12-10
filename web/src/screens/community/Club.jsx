@@ -1,27 +1,28 @@
-// Clube: cabeçalho na cor da categoria + Feed · Desafios · Ranking · Membros (Clube.dc.html)
+// Clube: Posts · Conversa · Desafios (com o ranking) · Agenda. Conversa e Membros abrem em tela própria,
+// na mesma rota (?aba=), com o voltar levando de volta aos posts.
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
-import Broto from '../../components/Broto.jsx';
 import PostCard from '../../components/PostCard.jsx';
 import PersonRow from '../../components/PersonRow.jsx';
 import ReportSheet from '../../components/ReportSheet.jsx';
-import { Avatar, ErrorNote, Sheet, Skeleton } from '../../components/ui.jsx';
+import { Block, Dot, GardenScreen, GroupTitle } from '../../components/Garden.jsx';
+import { Avatar, ErrorNote, Segmented, Sheet, Skeleton, SwitchRow } from '../../components/ui.jsx';
 import { api } from '../../lib/api.js';
 import { useLoad, invalidateLoad } from '../../lib/useLoad.js';
-import { useBroto, useSession } from '../../lib/session.jsx';
+import { useSession } from '../../lib/session.jsx';
 import { useToast } from '../../lib/toast.jsx';
 import { useConfirm } from '../../lib/confirm.jsx';
-import { useStatusBar } from '../../lib/statusBar.js';
 import { CATEGORIES, firstName } from '../../lib/format.js';
 import { groupInviteUrl, shareGroupLink } from '../../lib/invite.js';
-import { ChallengeRow, clubColor, people, useJoin } from './parts.jsx';
-import { ClubEvents } from './events.jsx';
+import { AvatarStack, ChallengeBlock, ChallengeRow, FriendPick, RankRow, SheetItem, clubIcon, clubTone, gapLine, people, plural, useJoin } from './parts.jsx';
+import { ClubAgenda, NextEvent } from './events.jsx';
 import ClubChat from './chat.jsx';
 
-const BASE_TABS = [['feed', 'Feed'], ['desafios', 'Desafios'], ['ranking', 'Ranking'], ['membros', 'Membros']];
-const tabsFor = (club) => (club?.member && club.chatEnabled ? [['feed', 'Feed'], ['conversa', 'Conversa'], ...BASE_TABS.slice(1)] : BASE_TABS);
-const ROLE = { admin: 'Admin', moderator: 'Moderador' };
+const TABS = [['feed', 'Posts'], ['conversa', 'Conversa'], ['desafios', 'Desafios'], ['agenda', 'Agenda']];
+const tabsFor = (club) => TABS.filter(([v]) => v !== 'conversa' || (club?.member && club.chatEnabled));
+const FULL = ['conversa', 'membros']; // abas que ocupam a tela, sem o seletor
+const ROLE = { admin: 'Admin', moderator: 'Moderação' };
 
 function friendsLine(club) {
   const names = club.friendsInside.slice(0, 2).map((u) => firstName(u.name));
@@ -31,52 +32,27 @@ function friendsLine(club) {
   return `${names.join(', ')} e mais ${rest} ${rest === 1 ? 'amigo' : 'amigos'}`;
 }
 
-function Header({ club, onJoin, joining, onMenu, onShare }) {
-  const navigate = useNavigate();
-  const bg = clubColor(club);
-  const cat = CATEGORIES[club.category];
-  const line = friendsLine(club);
+/** Faixa de quem está no clube: abre os membros e traz Entrar ou Convidar. */
+function MembersBar({ club, onOpen, onJoin, joining, onInvite }) {
+  const count = plural(club.membersCount, 'membro', 'membros');
+  const line = friendsLine(club) || (club.member ? 'Você faz parte' : null);
   return (
-    <header style={{ background: bg, color: '#FFFFFF', padding: 'calc(16px + env(safe-area-inset-top)) 20px 20px', borderRadius: '0 0 28px 28px' }}>
-      <div className="stack gap-14" style={{ maxWidth: 520, margin: '0 auto' }}>
-        <div className="row between">
-          <button type="button" className="icon-btn on-color" aria-label="Voltar" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/comunidade'))}><Icon name="back" /></button>
-          <div className="row gap-8">
-            <button type="button" className="icon-btn on-color" aria-label={club.kind === 'private' ? 'Convidar para o grupo' : 'Compartilhar clube'} onClick={onShare}><Icon name="share" /></button>
-            <button type="button" className="icon-btn on-color" aria-label="Mais opções: regras, denunciar, sair do clube" onClick={onMenu}><Icon name="more" /></button>
-          </div>
-        </div>
-        <div className="row gap-14">
-          <span aria-hidden="true" style={{ width: 64, height: 64, borderRadius: 20, background: '#FFFFFF', color: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <Icon name={cat?.icon || 'users'} size={30} />
-          </span>
-          <div className="stack" style={{ gap: 3, minWidth: 0 }}>
-            <h1 className="title" style={{ fontSize: 'var(--nobi-text-3xl, 1.625rem)', fontWeight: 800, lineHeight: 1.05 }}>{club.name}</h1>
-            <span className="t-13">{[club.kind === 'private' ? 'Grupo privado' : club.interest, club.city, `${people(club.membersCount)} ${club.membersCount === 1 ? 'membro' : 'membros'}`].filter(Boolean).join(' · ')}</span>
-          </div>
-        </div>
-        <div className="row between gap-12">
-          <div className="row gap-8" style={{ minWidth: 0 }}>
-            {line && (
-              <>
-                <span className="row" style={{ paddingLeft: 8 }}>
-                  {club.friendsInside.slice(0, 3).map((u) => <span key={u.id} style={{ marginLeft: -8, borderRadius: 99, boxShadow: `0 0 0 2px ${bg}` }}><Avatar user={u} size={28} /></span>)}
-                </span>
-                <span className="t-13 ellipsis">{line}</span>
-              </>
-            )}
-          </div>
-          {club.kind !== 'private' && (club.member
-            ? <span className="btn sm" style={{ height: 44, background: 'rgba(255,255,255,0.18)', color: '#FFFFFF', flexShrink: 0 }}>Membro ✓</span>
-            : <button type="button" className="btn sm btn-dark" style={{ height: 44, flexShrink: 0, boxShadow: 'inset 0 0 0 1.5px rgba(255,255,255,0.35)' }} disabled={joining || club.banned} onClick={onJoin}>{club.banned ? 'Indisponível' : 'Entrar'}</button>)}
-        </div>
-      </div>
-    </header>
+    <div className="pill-row">
+      <button type="button" className="members-btn" onClick={onOpen} aria-label={`Ver membros: ${count}${line ? `, ${line}` : ''}`}>
+        {club.friendsInside.length > 0 ? <AvatarStack users={club.friendsInside} max={3} size={34} /> : <Dot icon="users" size={38} />}
+        <span className="stack grow" style={{ gap: 0, minWidth: 0 }}>
+          <span className="t-15 ellipsis" style={{ fontWeight: 600 }}>{count}</span>
+          {line && <span className="t-13 muted ellipsis">{line}</span>}
+        </span>
+      </button>
+      {club.member
+        ? <button type="button" className="btn btn-soft sm" onClick={onInvite}>Convidar</button>
+        : <button type="button" className="btn btn-dark sm" disabled={joining || club.banned} onClick={onJoin}>{club.banned ? 'Indisponível' : 'Entrar'}</button>}
+    </div>
   );
 }
 
 function Feed({ club }) {
-  const broto = useBroto();
   const { me } = useSession();
   const navigate = useNavigate();
   const location = useLocation();
@@ -94,35 +70,37 @@ function Feed({ club }) {
   }
   return (
     <>
-      {club.member && (
-        <button type="button" className="card row gap-10 tap" style={{ padding: '10px 12px', borderRadius: 20, border: 'none', textAlign: 'left', width: '100%' }}
-          onClick={() => navigate('/registrar', { state: { backgroundLocation: location, preset: { category: club.category, share: true, audience: 'public' } } })}>
-          <Avatar user={me} size={36} />
-          <span className="grow t-15 muted">Compartilhe {club.category === 'leitura' ? 'sua leitura' : club.category === 'treino' ? 'seu treino' : 'seu avanço'} de hoje…</span>
-          <span className="t-12 strong" style={{ padding: '6px 10px', borderRadius: 12, background: 'var(--nobi-track)' }}>Público</span>
-        </button>
-      )}
-      <ClubEvents club={club} />
       {club.pinned && (
-        <div className="row gap-10" style={{ padding: '12px 14px', borderRadius: 18, background: 'var(--nobi-track)', alignItems: 'flex-start' }}>
-          <Icon name="flag" size={18} />
-          <span className="grow t-13"><strong>Fixado:</strong> {club.pinned}</span>
-        </div>
+        <Block tone={clubTone(club)} as="aside" aria-label="Recado fixado" className="row-block" style={{ alignItems: 'flex-start' }}>
+          <Icon name="flag" size={22} />
+          <div className="stack grow" style={{ gap: 2, minWidth: 0 }}>
+            <span className="title t-20" style={{ fontWeight: 800 }}>Recado do clube</span>
+            <span className="t-15" style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{club.pinned}</span>
+          </div>
+        </Block>
+      )}
+      <NextEvent club={club} />
+      {club.member && (
+        <button type="button" className="pill-row"
+          onClick={() => navigate('/registrar', { state: { backgroundLocation: location, preset: { category: club.category, share: true, audience: 'public' } } })}>
+          <Avatar user={me} size={38} />
+          <span className="grow t-15 muted">Compartilhe {club.category === 'leitura' ? 'sua leitura' : club.category === 'treino' ? 'seu treino' : 'seu avanço'} de hoje</span>
+          <span className="pill-tag">Público</span>
+        </button>
       )}
       <ErrorNote error={error} onRetry={reload} />
       {!data && !error && <><Skeleton height={180} /><Skeleton height={140} /></>}
       {data?.posts.length === 0 && (
-        <div className="card empty">
-          <div className="broto-plate"><Broto size={96} expression="padrao" {...broto} /></div>
-          <h2 className="title t-20">Seja o primeiro a postar</h2>
-          <p className="secondary t-14" style={{ maxWidth: 300 }}>Posts <strong>Públicos</strong> de {cat?.label.toLowerCase()} dos membros aparecem no clube.</p>
-        </div>
+        <Block tone="sand">
+          <h2 className="title t-22" style={{ fontWeight: 800 }}>Nenhum post ainda</h2>
+          <p className="t-15">Posts <strong>Públicos</strong> de {cat?.label.toLowerCase()} dos membros aparecem aqui.{club.member ? ' O primeiro pode ser o seu.' : ''}</p>
+        </Block>
       )}
       {data?.posts.map((p) => (
         <PostCard key={p.id} post={p} club={mod} onRemoved={remove} onDelete={remove}
           note={!p.mine && !p.isFriend ? 'fora dos seus amigos' : null} />
       ))}
-      {data?.next && <button type="button" className="btn btn-soft block" disabled={more} onClick={loadMore}>{more ? 'Carregando…' : 'Ver mais'}</button>}
+      {data?.next && <button type="button" className="btn btn-soft on-garden block" disabled={more} onClick={loadMore}>{more ? 'Carregando…' : 'Ver mais'}</button>}
     </>
   );
 }
@@ -130,32 +108,23 @@ function Feed({ club }) {
 function Challenges({ club }) {
   const { data, error, reload, setData } = useLoad(`/clubs/${club.slug}/challenges`);
   if (error) return <ErrorNote error={error} onRetry={reload} />;
-  if (!data) return <Skeleton height={120} />;
-  const create = club.canModerate && (
-    <Link to={`/metas/novo?clube=${club.slug}`} className="btn btn-dark block"><Icon name="plus" size={16} /> Criar desafio do clube</Link>
-  );
-  if (!data.length) {
-    return (
-      <>
-        <p className="t-14 secondary">{club.canModerate ? 'Nenhum desafio no clube agora. Crie um: todo membro pode entrar, e o ranking zera no domingo.' : 'Nenhum desafio no clube agora. A moderação cria desafios de tempos em tempos.'}</p>
-        {create}
-      </>
-    );
-  }
+  if (!data) return <Skeleton height={190} />;
   const [first, ...rest] = data;
   const joined = (id) => setData(data.map((c) => (c.id === id ? { ...c, joined: true, participants: c.participants + 1 } : c)));
   return (
     <>
-      <Link to={`/desafios/${first.id}`} className="card stack gap-6" style={{ padding: 18, borderRadius: 24, boxShadow: `inset 0 0 0 2px ${clubColor(club)}` }}>
-        <span className="label-caps t-12" style={{ color: 'var(--nobi-orbita-ink, var(--nobi-orbita))' }}>Desafio do clube</span>
-        <span className="title t-22" style={{ fontWeight: 800 }}>{first.title}</span>
-        <span className="t-14 secondary">
-          {[`${people(first.participants)} participando`, first.myPosition ? `você está em ${first.myPosition}º` : null, first.daysLeft != null ? `termina em ${first.daysLeft} ${first.daysLeft === 1 ? 'dia' : 'dias'}` : null].filter(Boolean).join(' · ')}
-        </span>
-      </Link>
-      {!first.joined && club.member && <ChallengeRow ch={{ ...first, club: null }} onJoined={joined} />}
-      {rest.map((ch) => <ChallengeRow key={ch.id} ch={ch} canJoin={club.member} onJoined={joined} />)}
-      {create}
+      {first
+        ? <ChallengeBlock ch={first} label="Desafio do clube" canJoin={club.member} onJoined={joined} />
+        : (
+          <Block tone="sage">
+            <h2 className="title t-22" style={{ fontWeight: 800 }}>Nenhum desafio agora</h2>
+            <p className="t-15">{club.canModerate ? 'Crie um: todo membro pode entrar, e o ranking zera no domingo.' : 'A moderação cria desafios de tempos em tempos.'}</p>
+          </Block>
+        )}
+      {rest.length > 0 && <div className="list-card">{rest.map((ch) => <ChallengeRow key={ch.id} ch={ch} canJoin={club.member} onJoined={joined} />)}</div>}
+      {club.canModerate && (
+        <Link to={`/metas/novo?clube=${club.slug}`} className="btn btn-soft on-garden block"><Icon name="plus" size={18} /> Criar desafio do clube</Link>
+      )}
     </>
   );
 }
@@ -166,26 +135,25 @@ function Ranking({ club }) {
   if (!data) return <Skeleton height={160} />;
   const byMinutes = data.some((r) => r.minutes > 0);
   const word = CATEGORIES[club.category]?.label.toLowerCase();
+  const score = (r) => (byMinutes ? r.minutes : r.posts);
+  const gap = (i) => (i > 0 ? gapLine(score(data[i - 1]) - score(data[i]), byMinutes ? 'min' : 'post', byMinutes ? 'min' : 'posts', data[i - 1].user.name) : null);
   return (
-    <>
+    <section className="stack gap-8" aria-label="Ranking da semana">
+      <GroupTitle right="zera domingo">Ranking da semana</GroupTitle>
       {data.length === 0
-        ? <p className="t-14 secondary">Ninguém postou no clube nesta semana ainda. O primeiro post Público já entra no ranking.</p>
+        ? <p className="t-15 secondary" style={{ padding: '0 12px' }}>Ninguém postou no clube nesta semana ainda. O primeiro post Público já entra no ranking.</p>
         : (
-          <ol className="card flush card-list" aria-label="Ranking da semana" style={{ padding: '4px 16px' }}>
-            {data.map((r) => (
-              <li key={r.user.id} className="row gap-12" style={{ minHeight: 52, padding: 0, background: r.me ? 'var(--nobi-bg)' : undefined }}>
-                <span className="strong" style={{ width: 24, fontWeight: 800 }}>{r.position}</span>
-                <Link to={`/u/${r.user.username}`} className="row gap-10 grow" style={{ minWidth: 0 }}>
-                  <Avatar user={r.user} size={32} />
-                  <span className="strong ellipsis">{r.me ? 'Você' : r.user.name}</span>
-                </Link>
-                <span className="num" style={{ fontWeight: 800 }}>{byMinutes ? `${r.minutes} min` : `${r.posts} ${r.posts === 1 ? 'post' : 'posts'}`}</span>
-              </li>
-            ))}
-          </ol>
+          <>
+            <ol className="list-card rank-list" aria-label="Ranking da semana">
+              {data.map((r, i) => (
+                <RankRow key={r.user.id} position={r.position} user={r.user} name={r.me ? 'Você' : r.user.name} me={r.me} sub={r.me ? gap(i) : null}
+                  value={byMinutes ? `${people(r.minutes)} min` : plural(r.posts, 'post', 'posts')} />
+              ))}
+            </ol>
+            <span className="t-14 secondary" style={{ padding: '0 12px' }}>{byMinutes ? `Minutos de ${word} postados no clube nesta semana.` : 'Posts no clube nesta semana.'}</span>
+          </>
         )}
-      <span className="t-12 secondary">{byMinutes ? `Minutos de ${word} postados no clube nesta semana.` : 'Posts no clube nesta semana.'} Zera no domingo.</span>
-    </>
+    </section>
   );
 }
 
@@ -204,14 +172,14 @@ function MemberActions({ club, member, open, onClose, onChanged }) {
   const isAdmin = club.role === 'admin';
   return (
     <Sheet open={open} onClose={onClose} title={member.name}>
-      <div className="card flush card-list">
+      <div className="list-card">
         {member.status === 'banned'
-          ? <button type="button" className="list-row" onClick={() => act('unban')}><Icon name="check" size={20} /><span className="t-15 strong grow">Desfazer banimento</span></button>
+          ? <SheetItem icon="check" label="Desfazer banimento" onClick={() => act('unban')} />
           : (
             <>
-              {isAdmin && member.role === 'member' && <button type="button" className="list-row" onClick={() => act('moderator')}><Icon name="shield" size={20} /><span className="t-15 strong grow">Tornar moderador</span></button>}
-              {isAdmin && member.role === 'moderator' && <button type="button" className="list-row" onClick={() => act('member')}><Icon name="user" size={20} /><span className="t-15 strong grow">Tirar moderação</span></button>}
-              {member.role !== 'admin' && <button type="button" className="list-row" style={{ color: 'var(--nobi-danger)' }} onClick={() => act('ban')}><Icon name="ban" size={20} /><span className="t-15 strong grow">Banir do clube</span></button>}
+              {isAdmin && member.role === 'member' && <SheetItem icon="shield" label="Dar moderação" desc="pode fixar recado, resolver denúncias e banir" onClick={() => act('moderator')} />}
+              {isAdmin && member.role === 'moderator' && <SheetItem icon="user" label="Tirar moderação" onClick={() => act('member')} />}
+              {member.role !== 'admin' && <SheetItem icon="ban" label="Banir do clube" danger onClick={() => act('ban')} />}
             </>
           )}
       </div>
@@ -227,23 +195,20 @@ function Members({ club, onInvite }) {
   return (
     <>
       {club.kind === 'private' && club.member && (
-        <button type="button" className="btn btn-soft block" onClick={onInvite}><Icon name="plus" size={16} /> Convidar para o grupo</button>
+        <button type="button" className="btn btn-soft on-garden block" onClick={onInvite}><Icon name="plus" size={18} /> Convidar para o grupo</button>
       )}
       {club.canModerate && (
-        <div className="segmented compact bg-segment" role="group" aria-label="Lista">
-          <button type="button" aria-pressed={!banned} onClick={() => setBanned(false)}>Membros</button>
-          <button type="button" aria-pressed={banned} onClick={() => setBanned(true)}>Banidos</button>
-        </div>
+        <Segmented label="Lista" value={banned ? 'banidos' : 'membros'} onChange={(v) => setBanned(v === 'banidos')} options={[['membros', 'Membros'], ['banidos', 'Banidos']]} />
       )}
-      {!data ? <Skeleton height={200} /> : data.length === 0 ? <p className="t-14 secondary">{banned ? 'Ninguém banido.' : 'Ninguém por aqui ainda.'}</p> : (
-        <div className="card flush card-list">
+      {!data ? <Skeleton height={200} /> : data.length === 0 ? <p className="t-15 secondary" style={{ padding: '8px 12px' }}>{banned ? 'Ninguém banido.' : 'Ninguém por aqui ainda.'}</p> : (
+        <div className="list-card">
           {data.map((u) => (
             <PersonRow key={u.id} u={{ ...u, bio: [ROLE[u.role], u.relation.friends && !u.relation.self ? 'amizade' : ''].filter(Boolean).join(' · ') }}
               onRelation={(relation) => setData(data.map((x) => (x.id === u.id ? { ...x, relation } : x)))}
               extra={(
                 <>
                   {club.canModerate && !u.relation.self && u.role !== 'admin' && (
-                    <button type="button" className="icon-btn plain" aria-label={`Moderar ${u.name}`} style={{ width: 36 }} onClick={() => setActing(u)}><Icon name="more" size={18} /></button>
+                    <button type="button" className="more-btn" aria-label={`Moderar ${u.name}`} onClick={() => setActing(u)}><Icon name="more" size={18} /></button>
                   )}
                 </>
               )} />
@@ -296,39 +261,25 @@ function InviteSheet({ club, open, onClose }) {
   }
   return (
     <Sheet open={open} onClose={onClose} title="Convidar para o grupo">
-      <div className="card stack gap-10">
-        <span className="t-15 strong">Link do grupo</span>
-        <span className="t-13 secondary">Qualquer pessoa com o link vê o nome do grupo e escolhe se quer entrar.</span>
+      <div className="sheet-panel stack gap-10">
+        <span className="t-16 strong">Link do grupo</span>
+        <span className="t-14 secondary">Qualquer pessoa com o link vê o nome do grupo e escolhe se quer entrar.</span>
         {code
-          ? <span className="t-13 strong ellipsis" style={{ padding: '10px 12px', borderRadius: 14, background: 'var(--nobi-track)' }}>{groupInviteUrl(code).replace(/^https?:\/\//, '')}</span>
+          ? <span className="t-14 strong ellipsis link-box">{groupInviteUrl(code).replace(/^https?:\/\//, '')}</span>
           : <Skeleton height={40} />}
         <div className="row gap-8 wrap">
           <button type="button" className="btn btn-dark sm" disabled={!code} onClick={shareLink}><Icon name="share" size={16} /> Compartilhar link</button>
-          {club.canModerate && <button type="button" className="btn btn-soft sm" disabled={!code} onClick={resetLink}>Trocar link</button>}
+          {club.canModerate && <button type="button" className="btn btn-ghost sm" disabled={!code} onClick={resetLink}>Trocar link</button>}
         </div>
       </div>
       <div className="stack gap-8">
         <span className="t-14 strong">Amigos {picked.length > 0 && <span className="muted">· {picked.length}</span>}</span>
-        <span className="t-13 muted">Eles recebem um convite nas notificações e decidem se entram.</span>
+        <span className="t-14 muted">Eles recebem um convite nos avisos e decidem se entram.</span>
         {!friends && <Skeleton height={60} />}
         {friends && outside.length === 0 && <p className="t-14 muted">{friends.length ? 'Todos os seus amigos já estão no grupo.' : 'Você ainda não tem amigos no app. Mande o link do grupo.'}</p>}
         {outside.length > 0 && (
-          <div className="card flush card-list">
-            {outside.map((f) => (f.state === 'invited'
-              ? (
-                <div key={f.id} className="list-row" style={{ minHeight: 52 }}>
-                  <span style={{ width: 20 }} aria-hidden="true" />
-                  <Avatar user={f} size={32} />
-                  <span className="t-15 strong grow ellipsis">{f.name}</span>
-                  <span className="t-13 muted">Convidado</span>
-                </div>
-              ) : (
-                <label key={f.id} className="list-row" style={{ cursor: 'pointer', minHeight: 52 }}>
-                  <input type="checkbox" checked={picked.includes(f.id)} onChange={() => flip(f.id)} style={{ width: 20, height: 20, accentColor: 'var(--nobi-tinta)' }} />
-                  <Avatar user={f} size={32} />
-                  <span className="t-15 strong grow ellipsis">{f.name}</span>
-                </label>
-              )))}
+          <div className="list-card" style={{ padding: 0 }}>
+            {outside.map((f) => <FriendPick key={f.id} user={f} state={f.state} picked={picked.includes(f.id)} onFlip={() => flip(f.id)} />)}
           </div>
         )}
       </div>
@@ -363,8 +314,8 @@ function ReportsSheet({ club, open, onClose, onChanged }) {
       {!list && <Skeleton height={120} />}
       {list?.length === 0 && <p className="t-14 secondary">Nenhuma denúncia aberta.</p>}
       {list?.map((r) => (
-        <div key={r.id} className="card stack gap-10">
-          <span className="t-13 strong">{REASON[r.reason]}{r.details ? ` · ${r.details}` : ''}</span>
+        <div key={r.id} className="sheet-panel stack gap-10">
+          <span className="t-14 strong">{REASON[r.reason]}{r.details ? ` · ${r.details}` : ''}</span>
           {r.post && <span className="t-14 secondary">Post de {r.post.user.name}: “{r.post.text || r.post.title}”</span>}
           {r.user && <span className="t-14 secondary">Conta: {r.user.name} (@{r.user.username})</span>}
           {r.message && <span className="t-14 secondary">Mensagem de {r.message.user?.name}: “{r.message.text}”</span>}
@@ -402,10 +353,7 @@ function EditSheet({ club, open, onClose, onSaved }) {
       <label className="field">Regras<textarea className="textarea" rows={6} maxLength={1500} value={rules} onChange={(e) => setRules(e.target.value)} placeholder="Uma regra por linha" /></label>
       {club.role === 'admin' && (
         <div className="row-group">
-          <label className="select-row">
-            <span className="grow stack" style={{ gap: 1 }}><span className="t-15" style={{ fontWeight: 500 }}>Conversa do clube</span><span className="t-13 muted">membros conversam entre si; a moderação apaga e resolve denúncias</span></span>
-            <span className="switch"><input type="checkbox" role="switch" checked={chat} onChange={(e) => setChat(e.target.checked)} aria-label="Conversa do clube" /></span>
-          </label>
+          <SwitchRow label="Conversa do clube" hint="membros conversam entre si; a moderação apaga e resolve denúncias" checked={chat} onChange={setChat} />
         </div>
       )}
       <button type="button" className="btn btn-dark block" disabled={busy} onClick={save}>{busy ? 'Salvando…' : 'Salvar'}</button>
@@ -416,18 +364,33 @@ function EditSheet({ club, open, onClose, onSaved }) {
 export default function Club() {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
   const confirm = useConfirm();
   const [params, setParams] = useSearchParams();
   const { data: club, error, reload, setData } = useLoad(`/clubs/${slug}`);
-  const TABS = tabsFor(club);
-  const tab = TABS.some(([v]) => v === params.get('aba')) ? params.get('aba') : 'feed';
+  const tabs = tabsFor(club);
+  const asked = params.get('aba') === 'ranking' ? 'desafios' : params.get('aba'); // links antigos: o ranking agora fica em Desafios
+  const tab = asked === 'membros' || tabs.some(([v]) => v === asked) ? asked : 'feed';
+  const full = FULL.includes(tab) ? tab : null;
   const [sheet, setSheet] = useState(null); // menu | rules | report | reports | edit | invite
   const { join, busy } = useJoin((c) => { setData({ ...club, ...c }); invalidateLoad(`/clubs/${slug}/feed`); });
-  useStatusBar(club ? clubColor(club) : null);
+  useEffect(() => { if (full !== 'conversa') window.scrollTo(0, 0); }, [full]); // a conversa rola sozinha até a última mensagem
 
-  if (error) return <div className="screen"><ErrorNote error={error} onRetry={reload} /><Link to="/comunidade" className="btn btn-soft">Voltar para a Comunidade</Link></div>;
-  if (!club) return <div className="screen"><Skeleton height={200} /><Skeleton height={300} /></div>;
+  const leaveScreen = () => (window.history.length > 1 ? navigate(-1) : navigate('/comunidade'));
+  if (error) {
+    return (
+      <GardenScreen title="Clube" back={leaveScreen} plants={[['sprout', 48, 78]]}>
+        <ErrorNote error={error} onRetry={reload} />
+        <Link to="/comunidade" className="btn btn-soft on-garden block">Voltar para Pessoas</Link>
+      </GardenScreen>
+    );
+  }
+  if (!club) return <GardenScreen title="Clube" back={leaveScreen} pose="still" poseSize={150}><Skeleton height={60} /><Skeleton height={54} /><Skeleton height={300} /></GardenScreen>;
+
+  // Tela cheia entra no histórico (o voltar do celular funciona); as outras abas só trocam a atual
+  const go = (v) => (FULL.includes(v) ? setParams({ aba: v }, { state: { inside: true } }) : setParams(v === 'feed' ? {} : { aba: v }, { replace: true }));
+  const closeFull = () => (location.state?.inside ? navigate(-1) : setParams({}, { replace: true }));
 
   async function share() {
     const url = `${window.location.origin}/clubes/${club.slug}`;
@@ -439,60 +402,88 @@ export default function Club() {
   async function leave() {
     setSheet(null);
     if (!(await confirm({ title: `Sair de ${club.name}?`, message: 'Seus posts continuam no seu perfil. Dá para voltar quando quiser.', confirmLabel: 'Sair do clube', danger: true }))) return;
-    const r = await api(`/clubs/${club.slug}/membership`, { method: 'DELETE' });
-    invalidateLoad('/community');
-    toast(r.deleted ? 'Você era a última pessoa do clube, então ele foi encerrado.' : 'Você saiu do clube.');
-    if (club.kind === 'private' || r.deleted) navigate('/comunidade', { replace: true });
-    else reload();
+    try {
+      const r = await api(`/clubs/${club.slug}/membership`, { method: 'DELETE' });
+      invalidateLoad('/community');
+      toast(r.deleted ? 'Você era a última pessoa do clube, então ele foi encerrado.' : 'Você saiu do clube.');
+      if (club.kind === 'private' || r.deleted) navigate('/comunidade', { replace: true });
+      else reload();
+    } catch (e) { toast(e.message); }
   }
-  const Item = ({ icon, label, desc, onClick, danger }) => (
-    <button type="button" className="list-row" onClick={onClick} style={{ color: danger ? 'var(--nobi-danger)' : undefined }}>
-      <Icon name={icon} size={20} />
-      <span className="grow stack" style={{ gap: 1 }}><span className="t-15 strong">{label}</span>{desc && <span className="t-13 muted">{desc}</span>}</span>
-    </button>
-  );
+  const isPrivate = club.kind === 'private';
+  const invite = isPrivate ? () => setSheet('invite') : share;
+  const studious = ['leitura', 'estudo'].includes(club.category);
+  const pose = { feed: studious ? 'read' : 'wave', desafios: 'still', agenda: 'happy' }[tab];
+  const head = full
+    ? { title: full === 'conversa' ? 'Conversa' : 'Membros', sub: club.name, back: closeFull, plants: [['sprout', 44, 74], ['tree', 60, 84]], className: 'club-full' }
+    : {
+      title: club.name,
+      titleSize: club.name.length > 26 ? 'sm' : 'md',
+      eyebrow: (
+        <span className="club-eyebrow">
+          <Dot tone={clubTone(club)} icon={clubIcon(club)} size={36} />
+          <span>{isPrivate ? 'Grupo privado' : club.interest}</span>
+        </span>
+      ),
+      sub: club.city || null,
+      back: leaveScreen,
+      pose,
+      poseSize: 150,
+    };
 
   return (
-    <div style={{ minHeight: '100dvh' }}>
-      <Header club={club} onJoin={() => join(club)} joining={busy} onMenu={() => setSheet('menu')} onShare={club.kind === 'private' ? () => setSheet('invite') : share} />
-      <div className="screen" style={{ paddingTop: 16 }}>
-        <div role="tablist" aria-label="Seção do clube" className={`segmented bg-segment${TABS.length > 4 ? ' club-tabs' : ''}`}>
-          {TABS.map(([v, label]) => (
-            <button key={v} type="button" role="tab" aria-selected={tab === v} aria-pressed={tab === v} onClick={() => setParams(v === 'feed' ? {} : { aba: v }, { replace: true })}>
-              {label}{v === 'conversa' && club.newMessages > 0 && tab !== 'conversa' && <span className="tab-badge">{club.newMessages > 9 ? '9+' : club.newMessages}</span>}
-            </button>
-          ))}
-        </div>
+    <>
+      <GardenScreen
+        {...head}
+        actions={(
+          <>
+            {full !== 'conversa' && <button type="button" className="icon-btn" aria-label={isPrivate ? 'Convidar para o grupo' : 'Compartilhar clube'} onClick={invite}><Icon name="share" /></button>}
+            <button type="button" className="icon-btn" aria-label="Mais opções: regras, denunciar, sair do clube" onClick={() => setSheet('menu')}><Icon name="more" /></button>
+          </>
+        )}
+      >
+        {!full && (
+          <>
+            <MembersBar club={club} onOpen={() => go('membros')} onJoin={() => join(club)} joining={busy} onInvite={invite} />
+            <div role="tablist" aria-label="Seção do clube" className="segmented club-seg">
+              {tabs.map(([v, label]) => (
+                <button key={v} type="button" role="tab" aria-selected={tab === v} aria-pressed={tab === v} onClick={() => go(v)}>
+                  {label}{v === 'conversa' && club.newMessages > 0 && <span className="count-badge">{club.newMessages > 9 ? '9+' : club.newMessages}<span className="sr-only"> novas</span></span>}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {tab === 'feed' && <Feed club={club} />}
         {tab === 'conversa' && <ClubChat club={club} onSeen={() => { setData({ ...club, newMessages: 0 }); invalidateLoad('/community'); }} />}
-        {tab === 'desafios' && <Challenges club={club} />}
-        {tab === 'ranking' && <Ranking club={club} />}
+        {tab === 'desafios' && <><Challenges club={club} /><Ranking club={club} /></>}
+        {tab === 'agenda' && <ClubAgenda club={club} />}
         {tab === 'membros' && <Members club={club} onInvite={() => setSheet('invite')} />}
-      </div>
+      </GardenScreen>
 
       <Sheet open={sheet === 'menu'} onClose={() => setSheet(null)} title={club.name}>
-        <div className="card flush card-list">
-          {club.kind === 'private' && club.member && <Item icon="plus" label="Convidar para o grupo" desc="link ou convite para amigos" onClick={() => setSheet('invite')} />}
-          <Item icon="help" label="Regras" desc="o combinado do clube" onClick={() => setSheet('rules')} />
-          {club.canModerate && <Item icon="edit" label="Recado e regras" desc="moderação" onClick={() => setSheet('edit')} />}
-          {club.canModerate && <Item icon="shield" label={`Denúncias${club.openReports ? ` (${club.openReports})` : ''}`} desc="moderação" onClick={() => setSheet('reports')} />}
-          {club.kind !== 'private' && <Item icon="flag" label="Denunciar clube" onClick={() => setSheet('report')} />}
-          {club.member && <Item icon="logout" label="Sair do clube" danger onClick={leave} />}
+        <div className="list-card">
+          {isPrivate && club.member && <SheetItem icon="plus" label="Convidar para o grupo" desc="link ou convite para amigos" onClick={() => setSheet('invite')} />}
+          <SheetItem icon="help" label="Regras" desc="o combinado do clube" onClick={() => setSheet('rules')} />
+          {club.canModerate && <SheetItem icon="edit" label="Recado e regras" desc="moderação" onClick={() => setSheet('edit')} />}
+          {club.canModerate && <SheetItem icon="shield" label={`Denúncias${club.openReports ? ` (${club.openReports})` : ''}`} desc="moderação" onClick={() => setSheet('reports')} />}
+          {!isPrivate && <SheetItem icon="flag" label="Denunciar clube" onClick={() => setSheet('report')} />}
+          {club.member && <SheetItem icon="logout" label="Sair do clube" danger onClick={leave} />}
         </div>
       </Sheet>
       <Sheet open={sheet === 'rules'} onClose={() => setSheet(null)} title="Regras do clube">
         {club.description && <p className="t-15">{club.description}</p>}
-        <ul className="stack gap-8" style={{ paddingLeft: 18, listStyle: 'disc' }}>
+        <ul className="stack gap-8" style={{ paddingLeft: 18, margin: 0, listStyle: 'disc' }}>
           {(club.rules || 'Respeito acima de tudo.\nSem spam nem propaganda.\nSó posts sobre o tema do clube.').split('\n').filter(Boolean).map((r, i) => <li key={i} className="t-15">{r}</li>)}
         </ul>
-        <p className="t-13 muted">Viu algo fora das regras? Use “Denunciar” no ⋯ do post. A moderação do clube resolve.</p>
+        <p className="t-14 muted">Viu algo fora das regras? Use “Denunciar” no ⋯ do post. A moderação do clube resolve.</p>
       </Sheet>
-      {club.kind === 'private' && club.member && (
+      {isPrivate && club.member && (
         <InviteSheet club={club} open={sheet === 'invite'} onClose={() => setSheet(null)} />
       )}
       <ReportSheet open={sheet === 'report'} onClose={() => setSheet(null)} targetType="club" targetId={club.id} />
       {club.canModerate && <ReportsSheet club={club} open={sheet === 'reports'} onClose={() => setSheet(null)} onChanged={() => { reload(); invalidateLoad(`/clubs/${slug}/feed`); }} />}
       {club.canModerate && sheet === 'edit' && <EditSheet club={club} open onClose={() => setSheet(null)} onSaved={reload} />}
-    </div>
+    </>
   );
 }

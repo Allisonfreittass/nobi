@@ -1,5 +1,5 @@
 // Card de story (1080 × 1920) do resumo semanal, desenhado em canvas no próprio aparelho.
-import { brotoSrc, ACCESSORIES } from '../components/Broto.jsx';
+import { POSES, poseSrc } from '../components/Broto.jsx';
 import { brotoOf } from './session.jsx';
 import { APP_NAME, BRAND_LINE, SITE_URL } from '../config.js';
 import { weekOrder } from './format.js';
@@ -7,8 +7,10 @@ import { weekOrder } from './format.js';
 const W = 1080;
 const H = 1920;
 const INK = '#141218';
-const CREME = '#FFF1E4';
-const BRASA = '#FF5B2E';
+const PAPER = '#FFFFFF';
+const MUSTARD = '#E9B949';
+const BLUE = '#93B9D1';
+const GREEN = '#173F25';
 
 const loadImg = (src) => new Promise((resolve) => {
   const img = new Image();
@@ -18,13 +20,34 @@ const loadImg = (src) => new Promise((resolve) => {
   img.src = src;
 });
 
-/** Carrega a arte do Broto (WebP 768 × 768) e o acessório vestido (SVG por cima). Sem arte, o card sai sem o mascote. */
-async function loadBroto(state) {
-  const [art, acc] = await Promise.all([
-    loadImg(brotoSrc({ expression: 'comemorando', ...state })),
-    state.accessory && ACCESSORIES.includes(state.accessory) ? loadImg(`/broto/acessorios/${state.accessory}.svg`) : null,
-  ]);
-  return art ? { draw: (ctx, x, y, size) => { ctx.drawImage(art, x, y, size, size); if (acc) ctx.drawImage(acc, x, y, size, size); } } : null;
+/** Carrega o Broto rindo, de corpo inteiro. Sem arte, o card sai sem o mascote. */
+async function loadBroto({ golden } = {}) {
+  const art = await loadImg(poseSrc('laugh'));
+  if (!art) return null;
+  return {
+    /** Em pé na linha `floor`, centralizado. */
+    draw(ctx, floor, height) {
+      const w = height * POSES.laugh.ratio;
+      ctx.save();
+      if (golden) { ctx.shadowColor = MUSTARD; ctx.shadowBlur = 48; }
+      ctx.drawImage(art, (W - w) / 2, floor - height, w, height);
+      ctx.restore();
+    },
+  };
+}
+
+/** Céu de dia e as duas colinas, como no topo das telas do app. */
+function drawGarden(ctx, hill) {
+  const sky = ctx.createLinearGradient(0, 0, 0, hill + 260);
+  sky.addColorStop(0, '#A9DCF5'); sky.addColorStop(1, '#DDF2E4');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  const k = W / 390;
+  ctx.save(); ctx.translate(0, hill); ctx.scale(k, k);
+  ctx.fillStyle = '#9FD07A'; ctx.fill(new Path2D('M0 62C70 20 130 46 210 38S340 4 390 30V900H0Z'));
+  const near = ctx.createLinearGradient(0, 50, 0, 420);
+  near.addColorStop(0, '#7FBF57'); near.addColorStop(1, '#EDF6E2');
+  ctx.fillStyle = near; ctx.fill(new Path2D('M0 108C90 66 170 64 240 74S350 96 390 82V900H0Z'));
+  ctx.restore();
 }
 
 function text(ctx, str, x, y, { size, weight = 700, family = 'Inter', color = INK, align = 'left', tracking = 0 }) {
@@ -75,26 +98,20 @@ export async function drawWeeklyStory(summary, me) {
   canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = BRASA;
-  ctx.fillRect(0, 0, W, H);
-  // Confetes
-  const bits = [[120, 330, 26, 26, 8, CREME, 20], [930, 300, 34, 34, 17, '#6C4DFF', 0], [960, 700, 18, 42, 9, INK, -30], [110, 820, 22, 22, 11, '#FFB224', 0], [220, 230, 16, 36, 8, '#6C4DFF', 40], [880, 880, 20, 20, 6, CREME, 15]];
-  for (const [bx, by, bw, bh, r, c, rot] of bits) {
-    ctx.save(); ctx.translate(bx, by); ctx.rotate((rot * Math.PI) / 180); roundRect(ctx, -bw / 2, -bh / 2, bw, bh, r, c); ctx.restore();
-  }
+  drawGarden(ctx, 560);
 
   // Topo: marca e período
   const wm = text(ctx, APP_NAME, 90, 190, { size: 84, weight: 800, family: 'Bricolage Grotesque', tracking: -3 });
-  text(ctx, '.', 90 + wm, 190, { size: 84, weight: 800, family: 'Bricolage Grotesque', color: CREME });
+  text(ctx, '.', 90 + wm, 190, { size: 84, weight: 800, family: 'Bricolage Grotesque', color: GREEN });
   ctx.font = '700 34px "Inter", system-ui';
   const pill = `MINHA SEMANA · ${summary.label.toUpperCase()}`;
   const pw = ctx.measureText(pill).width + 56;
-  roundRect(ctx, W - 90 - pw, 132, pw, 72, 36, 'rgba(20,18,24,0.12)');
+  roundRect(ctx, W - 90 - pw, 132, pw, 72, 36, PAPER);
   text(ctx, pill, W - 90 - pw / 2, 180, { size: 30, weight: 700, align: 'center', tracking: 2 });
 
-  // Broto comemorando, num disco claro (sobre coral, DESIGN.md §6). Arte quadrada, sem esticar.
-  ctx.beginPath(); ctx.arc(W / 2, 610, 300, 0, Math.PI * 2); ctx.fillStyle = CREME; ctx.fill();
-  if (broto) broto.draw(ctx, W / 2 - 270, 340, 540);
+  // Broto em pé sobre o bloco de mostarda
+  roundRect(ctx, 60, 850, W - 120, 590, 72, MUSTARD);
+  if (broto) broto.draw(ctx, 864, 590);
 
   // Número principal
   text(ctx, `${summary.activeDays} de 7`, W / 2, 1090, { size: 190, weight: 800, family: 'Bricolage Grotesque', align: 'center', tracking: -8 });
@@ -112,7 +129,7 @@ export async function drawWeeklyStory(summary, me) {
     const y = 1230;
     if (d?.count) {
       roundRect(ctx, x, y, size, size, 30, INK);
-      ctx.strokeStyle = CREME; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = PAPER; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.beginPath(); ctx.moveTo(x + 32, y + 58); ctx.lineTo(x + 50, y + 76); ctx.lineTo(x + 82, y + 40); ctx.stroke();
     } else {
       roundRect(ctx, x, y, size, size, 30, 'rgba(20,18,24,0.14)');
@@ -125,7 +142,7 @@ export async function drawWeeklyStory(summary, me) {
   const mw = (W - 180 - 24 * (metrics.length - 1)) / metrics.length;
   metrics.forEach((m, i) => {
     const x = 90 + i * (mw + 24);
-    roundRect(ctx, x, 1470, mw, 200, 40, CREME);
+    roundRect(ctx, x, 1470, mw, 200, 40, PAPER);
     text(ctx, m.value, x + mw / 2, 1578, { size: 84, weight: 800, family: 'Bricolage Grotesque', align: 'center', tracking: -3 });
     text(ctx, m.label, x + mw / 2, 1632, { size: 32, weight: 600, align: 'center', color: '#4A4752' });
   });
@@ -152,24 +169,21 @@ export async function drawYearStory(y, me) {
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#6C4DFF';
-  ctx.fillRect(0, 0, W, H);
-  const bits = [[130, 300, 26, 26, 8, CREME, 20], [940, 280, 34, 34, 17, BRASA, 0], [960, 660, 18, 42, 9, '#FFB224', -30], [110, 760, 22, 22, 11, CREME, 0]];
-  for (const [bx, by, bw, bh, r, c, rot] of bits) { ctx.save(); ctx.translate(bx, by); ctx.rotate((rot * Math.PI) / 180); roundRect(ctx, -bw / 2, -bh / 2, bw, bh, r, c); ctx.restore(); }
+  drawGarden(ctx, 500);
 
-  const wm = text(ctx, APP_NAME, 90, 190, { size: 84, weight: 800, family: 'Bricolage Grotesque', tracking: -3, color: '#FFFFFF' });
-  text(ctx, '.', 90 + wm, 190, { size: 84, weight: 800, family: 'Bricolage Grotesque', color: BRASA });
+  const wm = text(ctx, APP_NAME, 90, 190, { size: 84, weight: 800, family: 'Bricolage Grotesque', tracking: -3 });
+  text(ctx, '.', 90 + wm, 190, { size: 84, weight: 800, family: 'Bricolage Grotesque', color: GREEN });
   ctx.font = '700 34px "Inter", system-ui';
   const pill = `MEU ${y.year}`;
   const pw = ctx.measureText(pill).width + 56;
-  roundRect(ctx, W - 90 - pw, 132, pw, 72, 36, 'rgba(255,255,255,0.16)');
-  text(ctx, pill, W - 90 - pw / 2, 180, { size: 30, weight: 700, align: 'center', tracking: 2, color: '#FFFFFF' });
+  roundRect(ctx, W - 90 - pw, 132, pw, 72, 36, PAPER);
+  text(ctx, pill, W - 90 - pw / 2, 180, { size: 30, weight: 700, align: 'center', tracking: 2 });
 
-  ctx.beginPath(); ctx.arc(W / 2, 560, 260, 0, Math.PI * 2); ctx.fillStyle = CREME; ctx.fill();
-  if (broto) broto.draw(ctx, W / 2 - 235, 325, 470);
+  roundRect(ctx, 60, 790, W - 120, 650, 72, BLUE);
+  if (broto) broto.draw(ctx, 804, 540);
 
-  text(ctx, fmt(y.activeDays), W / 2, 1010, { size: 200, weight: 800, family: 'Bricolage Grotesque', align: 'center', tracking: -8, color: '#FFFFFF' });
-  text(ctx, y.activeDays === 1 ? 'dia de evolução no ano' : 'dias de evolução no ano', W / 2, 1080, { size: 44, weight: 600, align: 'center', color: '#FFFFFF' });
+  text(ctx, fmt(y.activeDays), W / 2, 1010, { size: 200, weight: 800, family: 'Bricolage Grotesque', align: 'center', tracking: -8 });
+  text(ctx, y.activeDays === 1 ? 'dia de evolução no ano' : 'dias de evolução no ano', W / 2, 1080, { size: 44, weight: 600, align: 'center' });
 
   // Barras mês a mês
   const max = Math.max(1, ...y.months);
@@ -178,8 +192,8 @@ export async function drawYearStory(y, me) {
   y.months.forEach((n, i) => {
     const x = x0 + i * (bw + gap);
     const h = n ? Math.max(14, Math.round((n / max) * hMax)) : 8;
-    roundRect(ctx, x, base - h, bw, h, 14, n ? (i === y.bestMonth ? BRASA : CREME) : 'rgba(255,255,255,0.22)');
-    text(ctx, MONTH_INITIAL[i], x + bw / 2, base + 46, { size: 28, weight: 700, align: 'center', color: '#FFFFFF' });
+    roundRect(ctx, x, base - h, bw, h, 14, n ? (i === y.bestMonth ? INK : PAPER) : 'rgba(20,18,24,0.14)');
+    text(ctx, MONTH_INITIAL[i], x + bw / 2, base + 46, { size: 28, weight: 700, align: 'center' });
   });
 
   const metrics = [
@@ -193,12 +207,12 @@ export async function drawYearStory(y, me) {
   const mw = (W - 180 - 24 * (metrics.length - 1)) / metrics.length;
   metrics.forEach((m, i) => {
     const x = 90 + i * (mw + 24);
-    roundRect(ctx, x, 1470, mw, 200, 40, CREME);
+    roundRect(ctx, x, 1470, mw, 200, 40, PAPER);
     text(ctx, m.value, x + mw / 2, 1578, { size: 80, weight: 800, family: 'Bricolage Grotesque', align: 'center', tracking: -3 });
     text(ctx, m.label, x + mw / 2, 1632, { size: 30, weight: 600, align: 'center', color: '#4A4752' });
   });
 
-  text(ctx, `${BRAND_LINE[0]} ${BRAND_LINE[1]}`, W / 2, 1745, { size: 36, weight: 600, align: 'center', color: '#FFFFFF' });
+  text(ctx, `${BRAND_LINE[0]} ${BRAND_LINE[1]}`, W / 2, 1745, { size: 36, weight: 600, align: 'center' });
   const link = `${SITE_URL.replace('https://', '')}/convite/${me.username}`;
   ctx.font = '700 32px "Inter", system-ui';
   const lw = ctx.measureText(link).width + 64;

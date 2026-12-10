@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
-import { BackButton, ErrorNote, Skeleton } from '../../components/ui.jsx';
+import { Block, CheckMark, Dot, GardenScreen } from '../../components/Garden.jsx';
+import { ErrorNote, ProgressBar, Skeleton } from '../../components/ui.jsx';
 import { useLoad, invalidateLoad } from '../../lib/useLoad.js';
 import { api, localNow } from '../../lib/api.js';
 import { useToast } from '../../lib/toast.jsx';
@@ -54,7 +55,7 @@ function summary(ex) {
 }
 
 /** Campo numérico de uma série, sem rótulo visível (o cabeçalho da tabela nomeia a coluna). */
-function SetInput({ value, onChange, label, decimal, suffix }) {
+function SetInput({ value, onChange, label, decimal }) {
   return (
     <span className="set-input">
       <input
@@ -63,7 +64,6 @@ function SetInput({ value, onChange, label, decimal, suffix }) {
         onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
         onFocus={(e) => e.target.select()}
       />
-      {suffix && <span aria-hidden="true">{suffix}</span>}
     </span>
   );
 }
@@ -86,15 +86,17 @@ function ExerciseItem({ ex, index, open, onToggle, onChange, onRemove }) {
   const title = ex.name || 'Exercício extra';
 
   return (
-    <li className={`ex-item ${open ? 'open' : ''} ${complete ? 'complete' : ''}`} data-ex={index}>
+    <li className={`ex-item ${open ? 'open block tone-sage' : ''} ${complete ? 'complete' : ''}`} data-ex={index}>
       <button type="button" className="ex-head" aria-expanded={open} onClick={onToggle}>
-        <span className="ex-badge" aria-hidden="true">{complete ? <Icon name="check" size={16} stroke={2.8} /> : index + 1}</span>
+        {!open && (complete
+          ? <CheckMark done size={46} />
+          : <Dot tone="sage"><span className="num t-18">{index + 1}</span></Dot>)}
         <span className="ex-title">
-          <span className="ex-name">{title}</span>
+          <span className={open ? 'title t-28 ex-name' : 'ex-name'}>{title}</span>
           <span className="ex-sub">{summary(ex)}</span>
         </span>
         <span className="sr-only">{complete ? 'concluído' : `${doneCount} de ${ex.sets.length} séries feitas`}</span>
-        <Icon name="chevron" size={18} className="ex-chevron" />
+        <Icon name="chevron" size={20} className="ex-chevron" />
       </button>
 
       {open && (
@@ -103,40 +105,40 @@ function ExerciseItem({ ex, index, open, onToggle, onChange, onRemove }) {
             <input className="input" value={ex.name} placeholder="Nome do exercício" maxLength={60} aria-label="Nome do exercício extra"
               onChange={(e) => onChange({ ...ex, name: e.target.value })} />
           )}
-          {ex.last && <p className="t-13 muted">Última vez ({ex.last.date.split('-').reverse().slice(0, 2).join('/')}): {setsText(ex.last.sets)}</p>}
+          {ex.last && <p className="t-14 muted">Última vez ({ex.last.date.split('-').reverse().slice(0, 2).join('/')}): {setsText(ex.last.sets)}</p>}
           <div className="set-table" role="table" aria-label={`Séries de ${title}`}>
             <div className="set-line set-header" role="row">
               <span role="columnheader">Série</span>
-              <span role="columnheader">Reps</span>
-              <span role="columnheader">Carga</span>
-              <span role="columnheader"><span className="sr-only">Feita</span></span>
+              <span role="columnheader">Repetições</span>
+              <span role="columnheader">Carga (kg)</span>
+              <span role="columnheader">Feita</span>
             </div>
             {ex.sets.map((s, i) => (
               <div key={i} className={`set-line ${s.done ? 'done' : ''}`} role="row">
                 <span className="set-n" role="cell">{i + 1}</span>
                 <span role="cell"><SetInput label={`Repetições da série ${i + 1}`} value={s.reps} onChange={(v) => setSet(i, { reps: v })} /></span>
-                <span role="cell"><SetInput label={`Carga da série ${i + 1} em kg`} value={s.load} decimal suffix="kg" onChange={(v) => setSet(i, { load: v })} /></span>
+                <span role="cell"><SetInput label={`Carga da série ${i + 1} em kg`} value={s.load} decimal onChange={(v) => setSet(i, { load: v })} /></span>
                 <span role="cell">
                   <button type="button" className={`set-check ${s.done ? 'on' : ''}`} aria-pressed={s.done} aria-label={`Série ${i + 1} feita`}
                     onClick={() => setSet(i, { done: !s.done })}>
-                    <Icon name="check" size={18} stroke={2.8} />
+                    <CheckMark done={s.done} size={40} />
                   </button>
                 </span>
               </div>
             ))}
           </div>
           <div className="row gap-8 wrap">
-            <button type="button" className="chip sm" disabled={ex.sets.length >= 20}
+            <button type="button" className="chip" disabled={ex.sets.length >= 20}
               onClick={() => onChange({ ...ex, sets: [...ex.sets, { ...(ex.sets.at(-1) || { reps: 10, load: 0 }), done: false }] })}>
               <Icon name="plus" size={14} /> Série
             </button>
             {ex.sets.length > 1 && !ex.sets.at(-1).done && (
-              <button type="button" className="chip sm" onClick={() => onChange({ ...ex, sets: ex.sets.slice(0, -1) })}><Icon name="minus" size={14} /> Série</button>
+              <button type="button" className="chip" onClick={() => onChange({ ...ex, sets: ex.sets.slice(0, -1) })}><Icon name="minus" size={14} /> Série</button>
             )}
             {ex.sets.some((s) => !s.done) && (
-              <button type="button" className="chip sm" onClick={() => bump(2.5)}>+2,5 kg nas próximas</button>
+              <button type="button" className="chip" onClick={() => bump(2.5)}>+2,5 kg nas próximas</button>
             )}
-            {!ex.planned && <button type="button" className="chip sm" onClick={onRemove}><Icon name="trash" size={14} /> Remover</button>}
+            {!ex.planned && <button type="button" className="chip" onClick={onRemove}><Icon name="trash" size={14} /> Remover</button>}
           </div>
         </div>
       )}
@@ -228,8 +230,9 @@ export default function Sessao() {
     return { sets: all.length, done: done.length, volume: done.reduce((t, s) => t + (s.reps || 0) * (s.load || 0), 0) };
   }, [exercises]);
 
-  if (error) return <div className="screen no-nav"><BackButton /><ErrorNote error={error} onRetry={reload} /></div>;
-  if (!plan || !exercises) return <div className="screen no-nav"><Skeleton height={60} /><Skeleton height={72} /><Skeleton height={72} /><Skeleton height={72} /></div>;
+  const leave = () => (window.history.length > 1 ? window.history.back() : navigate(`/treinos/${id}`));
+  if (error) return <GardenScreen title="Treino" onClose={leave} nav={false}><ErrorNote error={error} onRetry={reload} /></GardenScreen>;
+  if (!plan || !exercises) return <GardenScreen title="Treino" onClose={leave} nav={false}><Skeleton height={64} /><Skeleton height={72} /><Skeleton height={72} /><Skeleton height={72} /></GardenScreen>;
 
   const update = (i, next, finishedLast) => {
     const list = exercises.map((x, j) => (j === i ? next : x));
@@ -275,7 +278,7 @@ export default function Sessao() {
             await checkin(goal, goal.kind === 'count' ? { value: 1 } : goal.target?.unit === 'min' ? { minutes: mins || goal.status.need } : { minutes: mins });
           } else if (!r.finishedNow) toast(`Treino ${p.done} de ${p.total} feito!`);
         } catch {
-          toast(`Treino ${p.done} de ${p.total} salvo. O check-in em “${r.plan.goal.title}” não deu certo: registre por lá.`);
+          toast(`Treino ${p.done} de ${p.total} salvo. O registro em “${r.plan.goal.title}” não deu certo: registre por lá.`);
         }
       }
     } catch (e) {
@@ -297,24 +300,25 @@ export default function Sessao() {
   const exDone = exercises.filter(isDone).length;
   const pct = totals.sets ? totals.done / totals.sets : 0;
 
+  const shownMinutes = today && minutes === '' ? today.minutes : elapsed;
+
   return (
-    <div className="screen no-nav session-screen">
-      <header className="session-top">
-        <div className="session-top-row">
-          <BackButton />
-          <div className="session-title">
-            <span className="t-12 secondary ellipsis">{plan.name}</span>
-            <h1 className="title t-18 ellipsis">{day.name}{today ? ' · hoje' : ` · ${plan.progress.done + 1}º de ${plan.totalSessions}`}</h1>
-          </div>
-          <span className="session-timer" aria-label={`${today ? today.minutes : elapsed} minutos de treino`}>
-            <Icon name="timer" size={15} /> {today && minutes === '' ? today.minutes : elapsed} min
-          </span>
+    <GardenScreen
+      title={day.name}
+      titleSize={day.name.length > 22 ? 'sm' : 'md'}
+      eyebrow={plan.name}
+      sub={today ? 'Feito hoje. Dá para ajustar.' : `${plan.progress.done + 1}º treino de ${plan.totalSessions}`}
+      onClose={leave}
+      nav={false}
+      className="session-screen"
+    >
+      <div className="session-bar">
+        <div className="row between gap-8 t-14">
+          <span className="row gap-6 strong" aria-label={`${today ? today.minutes : elapsed} minutos de treino`}><Icon name="timer" size={17} /> {shownMinutes} min</span>
+          <span className="muted session-count">{exDone} de {exercises.length} exercícios · <strong>{totals.done} de {totals.sets} séries</strong></span>
         </div>
-        <div className="session-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct * 100)} aria-label="Séries feitas">
-          <span style={{ width: `${Math.round(pct * 100)}%` }} />
-        </div>
-        <p className="t-12 muted session-count">{exDone} de {exercises.length} exercícios · {totals.done} de {totals.sets} séries</p>
-      </header>
+        <ProgressBar value={pct} label="Séries feitas" />
+      </div>
 
       {plan.days.length > 1 && !today && (
         <div className="chips day-chips" role="group" aria-label="Divisão de hoje">
@@ -326,7 +330,7 @@ export default function Sessao() {
         </div>
       )}
 
-      <p className="t-13 muted">Toque num exercício para abrir. Faça na ordem que quiser.</p>
+      <p className="area-hint">Toque num exercício para abrir. Faça na ordem que quiser.</p>
       <ol className="ex-list">
         {exercises.map((ex, i) => (
           <ExerciseItem key={`${ex.key}-${i}`} ex={ex} index={i} open={openIdx === i}
@@ -334,41 +338,44 @@ export default function Sessao() {
             onChange={(next, finishedLast) => update(i, next, finishedLast)}
             onRemove={() => { setExercises((l) => l.filter((_, j) => j !== i)); setOpenIdx(-1); }} />
         ))}
+        <li className="ex-item">
+          <button type="button" className="ex-head" onClick={() => {
+            setExercises((l) => [...l, { key: '', name: '', planned: null, last: null, sets: [{ reps: 10, load: 0, done: false }] }]);
+            setOpenIdx(exercises.length);
+          }}>
+            <Dot icon="plus" />
+            <span className="ex-name">Exercício extra</span>
+          </button>
+        </li>
       </ol>
-      <button type="button" className="btn btn-outline" onClick={() => {
-        setExercises((l) => [...l, { key: '', name: '', planned: null, last: null, sets: [{ reps: 10, load: 0, done: false }] }]);
-        setOpenIdx(exercises.length);
-      }}>
-        <Icon name="plus" size={18} /> Exercício extra
-      </button>
 
-      <section className="card stack gap-12" aria-label="Fechamento">
-        <div className="row gap-12">
+      <Block tone="card" aria-label="Fechamento">
+        <div className="row gap-16" style={{ alignItems: 'flex-end' }}>
           <label className="field grow">
             Duração (min)
             <input className="input" type="number" inputMode="numeric" min={0} max={600} value={minutes} placeholder={String(today ? today.minutes : elapsed)}
               onChange={(e) => setMinutes(e.target.value === '' ? '' : Math.max(0, Math.min(600, Number(e.target.value))))} />
           </label>
-          <div className="stack" style={{ gap: 2, minWidth: 96 }}>
-            <span className="t-14 strong">Volume</span>
-            <span className="num t-22">{kgShort(Math.round(totals.volume))} <span className="t-13 secondary">kg</span></span>
+          <div className="stack" style={{ gap: 2, minWidth: 96, minHeight: 52, justifyContent: 'center' }}>
+            <span className="t-14 muted">Volume</span>
+            <span className="num t-22">{kgShort(Math.round(totals.volume))} kg</span>
           </div>
         </div>
         <label className="field">
-          Nota
-          <textarea className="textarea" rows={2} maxLength={280} value={note} placeholder="Como foi? (opcional)" onChange={(e) => setNote(e.target.value)} />
+          Como foi? (opcional)
+          <textarea className="textarea" rows={2} maxLength={280} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
-        {exercises.some((e) => e.sets.some((s) => s.done)) && !today && (
-          <button type="button" className="btn btn-ghost sm" style={{ alignSelf: 'flex-start' }} onClick={discard}>Descartar e recomeçar</button>
-        )}
-      </section>
+      </Block>
 
       <ErrorNote error={saveError} />
+      {exercises.some((e) => e.sets.some((s) => s.done)) && !today && (
+        <button type="button" className="btn btn-ghost" onClick={discard}>Descartar e recomeçar</button>
+      )}
       <div className="session-bottom">
-        <button type="button" className="btn btn-primary lg block" disabled={busy} onClick={save}>
+        <button type="button" className="btn btn-dark wide-btn tall-btn" disabled={busy} onClick={save}>
           {busy ? 'Salvando…' : today ? 'Salvar alterações' : totals.done && totals.done === totals.sets ? 'Concluir treino' : `Concluir treino · ${totals.done}/${totals.sets} séries`}
         </button>
       </div>
-    </div>
+    </GardenScreen>
   );
 }

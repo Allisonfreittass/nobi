@@ -1,21 +1,28 @@
-// Nobi — mascote Broto (versão ilustrada, oficial a partir de nov/2026).
-// Um único componente para todas as aparições do mascote DENTRO do app (sempre corpo inteiro).
-// Para ícone e logo use <BrotoHead /> ou os arquivos design/icon/nobi-icon-*.png.
+// Nobi — mascote Broto: o urso branco com capacete de planta (arte do Muse, dez/2026).
+// Um personagem só, sempre de corpo inteiro e sem fundo, em web/public/broto/poses/.
+// Exceções: ícone e logo do app (<BrotoHead />) e avatar (<BrotoFace />), que são o rosto.
 //
-// Arte: 40 imagens WebP transparentes (768×768) em design/broto/kit/.
-// Copie a pasta para web/public/broto/ — o componente busca em `${basePath}broto-<expressão>-<estágio>[-dourado].webp`.
-//
-// Regras (ver DESIGN.md §6):
-//   stage      = forma pelo nível, nunca regride: 'broto' | 'muda' | 'botao' | 'flor'
-//   golden     = maior sequência ativa >= 7 dias (folhas douradas com brilho)
-//   expression = 'padrao' | 'comemorando' | 'foco' | 'saudade' | 'descanso'
+// stage (nível) e golden (sequência >= 7 dias) seguem calculados pelo servidor. Enquanto não há
+// arte por estágio, todos os níveis usam a mesma arte; golden vira um brilho dourado em volta.
+// Os acessórios também esperam arte própria: o urso ainda não os veste.
 
 import React from 'react';
 
 export const STAGES = ['broto', 'muda', 'botao', 'flor'];
 export const EXPRESSIONS = ['padrao', 'comemorando', 'foco', 'saudade', 'descanso'];
-// Acessórios colecionáveis: camada SVG transparente 768×768 por cima da arte, sem alterar a arte (DESIGN.md §6)
-export const ACCESSORIES = ['faixa', 'oculos-redondos', 'medalha', 'coroa-flores', 'oculos-sol', 'cachecol', 'protetor-orelha'];
+
+/** Poses recortadas: largura / altura da arte e texto alternativo. */
+export const POSES = {
+  still: { ratio: 554 / 720, alt: 'Broto de pé' },
+  wave: { ratio: 574 / 720, alt: 'Broto acenando' },
+  happy: { ratio: 569 / 720, alt: 'Broto contente' },
+  laugh: { ratio: 572 / 720, alt: 'Broto rindo' },
+  read: { ratio: 545 / 720, alt: 'Broto lendo um livro' },
+  sad: { ratio: 565 / 720, alt: 'Broto com saudade' },
+  sleep: { ratio: 543 / 720, alt: 'Broto cochilando' },
+};
+
+const POSE_OF = { padrao: 'still', comemorando: 'laugh', foco: 'read', saudade: 'sad', descanso: 'sleep' };
 
 export function stageFromLevel(level) {
   if (level >= 50) return 'flor';
@@ -28,85 +35,61 @@ export function isGolden(maxActiveStreakDays) {
   return maxActiveStreakDays >= 7;
 }
 
-export function brotoSrc({ stage = 'broto', golden = false, expression = 'padrao', basePath = '/broto/' } = {}) {
-  const s = STAGES.includes(stage) ? stage : 'broto';
-  const e = EXPRESSIONS.includes(expression) ? expression : 'padrao';
-  return `${basePath}broto-${e}-${s}${golden ? '-dourado' : ''}.webp`;
+/** Arte de uma pose; até 180 px de altura usa a versão menor. */
+export function poseSrc(pose, height = 720) {
+  return `/broto/poses/${POSES[pose] ? pose : 'still'}${height <= 180 ? '-sm' : ''}.webp`;
 }
 
-const ALT = {
-  padrao: 'Broto sorrindo',
-  comemorando: 'Broto comemorando com os braços para cima',
-  foco: 'Broto concentrado',
-  saudade: 'Broto com saudade',
-  descanso: 'Broto descansando',
-};
-
 /**
+ * Broto de corpo inteiro, sem fundo.
  * @param {object} props
- * @param {'broto'|'muda'|'botao'|'flor'} [props.stage='broto']
- * @param {boolean} [props.golden=false]
- * @param {'padrao'|'comemorando'|'foco'|'saudade'|'descanso'} [props.expression='padrao']
- * @param {number} [props.size=120] largura e altura em px (a arte é quadrada)
- * @param {boolean} [props.shadow=true] sombra suave no chão
+ * @param {keyof typeof POSES} [props.pose='still']
+ * @param {number} [props.height=140] altura em px
+ * @param {boolean} [props.golden] brilho dourado
+ * @param {boolean} [props.calm=true] respira devagar (desliga com "Animações do Broto")
  * @param {string} [props.title] se informado, vira imagem acessível com esse texto; senão é decorativa
- * @param {boolean} [props.priority=false] true na tela de Conquista/Login para carregar antes
- * @param {string|null} [props.accessory] acessório vestido (ver ACCESSORIES)
- * @param {string} [props.basePath='/broto/']
- * @param {string} [props.className]
  */
-export default function Broto({
-  stage = 'broto',
-  golden = false,
-  expression = 'padrao',
-  size = 120,
-  shadow = true,
-  title,
-  priority = false,
-  basePath = '/broto/',
-  className,
-  accessory = null,
-}) {
-  const src = brotoSrc({ stage, golden, expression, basePath });
+export function BrotoPose({ pose = 'still', height = 140, golden = false, calm = true, title, priority = false, className = '' }) {
+  const art = POSES[pose] || POSES.still;
   return (
-    <span
-      className={className}
-      style={{ position: 'relative', display: 'inline-block', width: size, height: size, lineHeight: 0 }}
-    >
-      {shadow && (
-        <span
-          aria-hidden="true"
-          style={{
-            position: 'absolute', left: '22%', right: '22%', bottom: '3%', height: '4%',
-            borderRadius: '50%', background: 'rgba(20,18,24,0.14)',
-          }}
-        />
-      )}
+    <span className={`broto-pose ${golden ? 'golden' : ''} ${className}`}>
       <img
-        src={src}
-        width={size}
-        height={size}
+        src={poseSrc(pose, height)}
+        width={Math.round(height * art.ratio)}
+        height={height}
         alt={title ?? ''}
         aria-hidden={title ? undefined : true}
         loading={priority ? 'eager' : 'lazy'}
-        decoding="async"
+        fetchPriority={priority ? 'high' : undefined}
+        decoding={priority ? 'sync' : 'async'}
         draggable={false}
-        style={{ position: 'relative', width: size, height: size, objectFit: 'contain' }}
+        className={calm ? 'broto-calm' : undefined}
+        style={{ width: height * art.ratio, height, transformOrigin: '50% 100%' }}
       />
-      {ACCESSORIES.includes(accessory) && (
-        <img
-          src={`${basePath}acessorios/${accessory}.svg`}
-          width={size}
-          height={size}
-          alt=""
-          aria-hidden="true"
-          loading={priority ? 'eager' : 'lazy'}
-          draggable={false}
-          style={{ position: 'absolute', inset: 0, width: size, height: size }}
-        />
-      )}
     </span>
   );
+}
+
+/**
+ * Broto numa caixa quadrada, para listas, avisos e cartões.
+ * @param {object} props
+ * @param {boolean} [props.golden=false]
+ * @param {'padrao'|'comemorando'|'foco'|'saudade'|'descanso'} [props.expression='padrao']
+ * @param {number} [props.size=120] lado da caixa em px
+ * @param {string} [props.title]
+ * @param {boolean} [props.priority=false]
+ */
+export default function Broto({ golden = false, expression = 'padrao', size = 120, title, priority = false, className = '' }) {
+  return (
+    <span className={className} style={{ display: 'inline-flex', width: size, height: size, alignItems: 'flex-end', justifyContent: 'center', lineHeight: 0 }}>
+      <BrotoPose pose={POSE_OF[expression] || 'still'} height={size} golden={golden} calm={false} title={title} priority={priority} />
+    </span>
+  );
+}
+
+/** Rosto do Broto num círculo, para avatar. */
+export function BrotoFace({ size = 40 }) {
+  return <img src="/broto/poses/face.webp" width={size} height={size} alt="" aria-hidden="true" loading="lazy" decoding="async" style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />;
 }
 
 /** Ícone do app (só a cabeça, fundo coral). Escolhe o PNG mais próximo do tamanho pedido. */
@@ -126,16 +109,10 @@ export function BrotoHead({ size = 40, title, basePath = '/icon/' }) {
   );
 }
 
-// Herói animado (urso do Muse, clipes de vídeo): mora em BrotoHero.jsx e é reexportado aqui.
-// Só nos momentos de destaque, sobre palco coral. A evolução por nível continua no <Broto />.
-export { BROTO_HERO, BrotoHero } from './BrotoHero.jsx';
-
-/** Pré-carrega as artes de um estado (ex.: antes de abrir a tela de Conquista). */
-export function preloadBroto(states = [], basePath = '/broto/') {
+/** Pré-carrega as poses de um estado (ex.: antes de abrir a tela de Conquista). */
+export function preloadBroto(states = []) {
   states.forEach((st) => {
     const img = new Image();
-    img.src = brotoSrc({ ...st, basePath });
+    img.src = poseSrc(st.pose || POSE_OF[st.expression] || 'still');
   });
 }
-
-export { ALT as BROTO_ALT };

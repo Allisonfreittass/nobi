@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { BrotoHero } from '../components/Broto.jsx';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Block, GardenScreen } from '../components/Garden.jsx';
 import { Field, ErrorNote } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
 import { useSession } from '../lib/session.jsx';
 import { APP_NAME, BRAND_LINE, GOOGLE_CLIENT_ID } from '../config.js';
-import { useStatusBar } from '../lib/statusBar.js';
 
 function GoogleButton({ onCredential, text = 'continue_with' }) {
   const ref = useRef(null);
@@ -60,35 +59,54 @@ function AppleButton({ clientId, onToken, onError }) {
     }
   }
   return (
-    <button type="button" className="btn btn-dark lg block apple-btn" disabled={!ready} onClick={signIn}>
+    <button type="button" className="btn btn-dark lg account-btn apple-btn" disabled={!ready} onClick={signIn}>
       <svg width="18" height="22" viewBox="0 0 17 21" aria-hidden="true" fill="currentColor"><path d="M14.2 11.1c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9C3.7 5.3 2 6.4 1.1 8c-1.9 3.2-.5 8 1.3 10.6.9 1.3 1.9 2.7 3.3 2.6 1.3-.1 1.8-.9 3.4-.9s2 .9 3.4.8c1.4 0 2.3-1.3 3.2-2.6 1-1.5 1.4-2.9 1.4-3-.1 0-2.8-1.1-2.9-4.4zM11.6 3.4c.7-.9 1.2-2.1 1.1-3.4-1 0-2.3.7-3.1 1.6-.7.8-1.3 2-1.1 3.2 1.2.1 2.4-.6 3.1-1.4z" /></svg>
       Continuar com Apple
     </button>
   );
 }
 
+/** Campo de senha com "Mostrar" dentro dele. Também usado em Nova senha. */
+export function PasswordInput({ id, ...rest }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <span className="password-box">
+      <input id={id} className="input" type={shown ? 'text' : 'password'} autoCapitalize="none" autoCorrect="off" spellCheck={false} {...rest} />
+      <button type="button" aria-label={shown ? 'Ocultar senha' : 'Mostrar senha'} aria-controls={id} onClick={() => setShown((v) => !v)}>{shown ? 'Ocultar' : 'Mostrar'}</button>
+    </span>
+  );
+}
+
+const SCREENS = {
+  email: { title: 'Ah, é\nvocê.', sub: 'Entrar com e-mail', pose: 'wave' },
+  signup: { title: 'Plante a\nprimeira', sub: 'Criar conta', pose: 'happy' },
+  forgot: { title: 'Esqueceu\na senha?', pose: 'still' },
+};
+
 export default function Login() {
-  useStatusBar('#FF5B2E'); // topo colorido: faixa do relógio na mesma cor
   const { signIn } = useSession();
-  const navigate = useNavigate();
   const [params] = useSearchParams();
   const [providers, setProviders] = useState({ google: false, apple: false });
   const social = providers.google || providers.apple;
-  const [mode, setMode] = useState(params.get('modo') === 'criar' ? 'signup' : 'email');
+  const [mode, setMode] = useState(params.get('modo') === 'criar' ? 'signup' : 'social');
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  // Broto grande na entrada, sem empurrar os botões para fora em telas baixas
+  const [heroSize] = useState(() => Math.round(Math.max(190, Math.min(300, window.innerHeight * 0.35))));
 
   useEffect(() => {
+    // Sem Google nem Apple, a primeira tela já é a do e-mail
+    const onlyEmail = () => setMode((m) => (m === 'social' ? 'email' : m));
     api('/auth/providers').then((p) => {
       setProviders(p);
-      if ((p.google || p.apple) && params.get('modo') !== 'criar') setMode('social');
-    }).catch(() => {});
-  }, [params]);
+      if (!p.google && !p.apple) onlyEmail();
+    }).catch(onlyEmail);
+  }, []);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const go = (m) => { setMode(m); setError(null); setSent(false); };
+  const go = (m) => { setMode(m); setError(null); setSent(false); window.scrollTo(0, 0); };
 
   async function submit(e) {
     e.preventDefault();
@@ -126,80 +144,76 @@ export default function Login() {
     } catch (err) { setError(err); }
   }
 
+  const entry = social ? 'social' : 'email';
+  const terms = (
+    <p className="t-13 secondary center account-terms">
+      Ao continuar, você concorda com os <Link to="/termos">Termos de Uso</Link> e a <Link to="/privacidade">Política de Privacidade</Link>.
+    </p>
+  );
 
-  const title = { signup: 'Criar conta', forgot: 'Esqueci a senha', email: 'Entrar com e-mail' }[mode];
+  if (mode === 'social') {
+    return (
+      <GardenScreen
+        nav={false}
+        hero
+        className="account-screen account-entry"
+        title={`${APP_NAME}.`}
+        pose="wave"
+        poseSize={heroSize}
+        poseTitle={`${APP_NAME}: o Broto acenando`}
+        plants={[['tree', 104, 7], ['sprout', 56, 21], ['seedling', 80, 81]]}
+      >
+        <Block tone="mustard" as="div" className="account-brand">
+          <p className="display">{BRAND_LINE[0]}<br />{BRAND_LINE[1]}</p>
+        </Block>
+        <ErrorNote error={error} />
+        {providers.apple && <AppleButton clientId={providers.appleClientId} onToken={apple} onError={setError} />}
+        {providers.google && <GoogleButton onCredential={google} />}
+        <button type="button" className="btn btn-ghost account-btn" onClick={() => go('email')}>Entrar com e-mail</button>
+        <button type="button" className="btn btn-ghost account-btn" onClick={() => go('signup')}>Ainda não tenho conta</button>
+        {terms}
+      </GardenScreen>
+    );
+  }
 
+  const { title, sub, pose } = SCREENS[mode];
+  const back = mode === 'forgot' ? () => go('email') : mode === 'signup' || social ? () => go(entry) : undefined;
   return (
-    <div className="block-brasa" style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
-      <div className="stack center gap-18" style={{ flex: 1, justifyContent: 'flex-end', padding: 'calc(48px + env(safe-area-inset-top)) 24px 28px' }}>
-        <div style={{ width: 220, height: 220, borderRadius: '28%', overflow: 'hidden', flexShrink: 0 }}>
-          <BrotoHero variant="saudando" title={`${APP_NAME}: o Broto acenando`} priority tickle style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        </div>
-        <div className="stack center gap-8">
-          <h1 className="display t-64">{APP_NAME}<span style={{ color: 'var(--nobi-creme)' }}>.</span></h1>
-          <p className="title t-22" style={{ fontWeight: 600 }}>{BRAND_LINE[0]}<br />{BRAND_LINE[1]}</p>
-        </div>
-      </div>
-
-      <div style={{ background: 'var(--nobi-bg)', color: 'var(--nobi-text)', borderRadius: '32px 32px 0 0', padding: '24px 20px calc(28px + env(safe-area-inset-bottom))' }}>
-        <div className="stack gap-12" style={{ maxWidth: 440, margin: '0 auto' }}>
-          {mode === 'social' ? (
+    <GardenScreen nav={false} className="account-screen" title={title} sub={sub} back={back} pose={pose} poseSize={150}>
+      <form className="stack gap-8" onSubmit={submit} noValidate>
+        <Block tone="card" as="div" className="account-fields">
+          {mode === 'forgot' && <p className="t-16">Acontece. Mando um link para você criar outra.</p>}
+          {mode === 'signup' && providers.google && (
             <>
-              {providers.apple && <AppleButton clientId={providers.appleClientId} onToken={apple} onError={setError} />}
-              {providers.google && <GoogleButton onCredential={google} />}
-              <button type="button" className="btn btn-link" style={{ height: 52 }} onClick={() => go('email')}>Entrar com e-mail</button>
+              <GoogleButton onCredential={google} text="signup_with" />
+              <div className="row gap-10 t-13 muted account-or" aria-hidden="true">ou com e-mail</div>
             </>
-          ) : (
-            <form className="stack gap-12" onSubmit={submit} noValidate>
-              {title && <h2 className="title t-20">{title}</h2>}
-              {mode === 'signup' && providers.google && (
-                <>
-                  <GoogleButton onCredential={google} text="signup_with" />
-                  <div className="row gap-10 t-13 muted" aria-hidden="true">
-                    <span className="grow" style={{ height: 1, background: 'var(--nobi-border-strong)' }} />ou com e-mail<span className="grow" style={{ height: 1, background: 'var(--nobi-border-strong)' }} />
-                  </div>
-                </>
-              )}
-              {mode === 'signup' && (
-                <Field label="Como quer ser chamado">
-                  {(id) => <input id={id} className="input" autoComplete="name" value={form.name} onChange={set('name')} placeholder="Seu nome" required />}
-                </Field>
-              )}
-              <Field label="E-mail">
-                {(id) => <input id={id} className="input" type="email" inputMode="email" autoComplete="email" value={form.email} onChange={set('email')} placeholder="voce@email.com" required />}
-              </Field>
-              {mode !== 'forgot' && (
-                <Field label="Senha" hint={mode === 'signup' ? 'Pelo menos 8 caracteres.' : undefined}>
-                  {(id) => <input id={id} className="input" type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={form.password} onChange={set('password')} placeholder="Sua senha" required />}
-                </Field>
-              )}
-              <ErrorNote error={error} />
-              {sent && <p className="t-14 secondary" role="status">Se houver uma conta com esse e-mail, enviamos um link para criar uma nova senha.</p>}
-              <div className="row between">
-                {social || mode !== 'email' ? (
-                  <button type="button" className="btn btn-ghost" style={{ padding: 0, color: 'var(--nobi-text-secondary)', fontSize: 'var(--nobi-text-base)', fontWeight: 600 }} onClick={() => go(social ? 'social' : 'email')}>
-                    ← {social ? 'Outras opções' : 'Voltar'}
-                  </button>
-                ) : <span />}
-                {mode === 'email' && (
-                  <button type="button" className="btn btn-ghost" style={{ padding: 0, color: 'var(--nobi-text-secondary)', fontSize: 'var(--nobi-text-base)', fontWeight: 600 }} onClick={() => go('forgot')}>Esqueci a senha</button>
-                )}
-              </div>
-              <button type="submit" className="btn btn-primary block" disabled={busy}>
-                {busy ? 'Só um instante…' : mode === 'signup' ? 'Criar conta' : mode === 'forgot' ? 'Enviar link' : 'Entrar'}
-              </button>
-            </form>
           )}
-          <p className="t-12 secondary center" style={{ marginTop: 4, lineHeight: 1.5 }}>
-            {mode === 'signup' ? (
-              <>Já tem conta? <button type="button" className="btn-link strong" style={{ border: 'none', background: 'none', minHeight: 44, color: 'var(--nobi-text)' }} onClick={() => go(social ? 'social' : 'email')}>Entrar</button></>
-            ) : (
-              <>Ainda não tem conta? <button type="button" className="btn-link strong" style={{ border: 'none', background: 'none', minHeight: 44, color: 'var(--nobi-text)' }} onClick={() => go('signup')}>Criar conta</button></>
-            )}
-            <br />Ao continuar, você concorda com os <Link to="/termos" style={{ textDecoration: 'underline' }}>Termos de Uso</Link> e a <Link to="/privacidade" style={{ textDecoration: 'underline' }}>Política de Privacidade</Link>.
-          </p>
-        </div>
-      </div>
-    </div>
+          {mode === 'signup' && (
+            <Field label="Nome">
+              {(id) => <input id={id} className="input" autoComplete="name" value={form.name} onChange={set('name')} placeholder="Como chamar você" required />}
+            </Field>
+          )}
+          <Field label="E-mail">
+            {(id) => <input id={id} className="input" type="email" inputMode="email" autoComplete="email" value={form.email} onChange={set('email')} placeholder="voce@exemplo.com" required />}
+          </Field>
+          {mode !== 'forgot' && (
+            <Field label="Senha" hint={mode === 'signup' ? 'Pelo menos 8 caracteres.' : undefined}>
+              {(id) => <PasswordInput key={mode} id={id} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={form.password} onChange={set('password')} placeholder={mode === 'signup' ? 'Crie uma senha' : 'Sua senha'} required />}
+            </Field>
+          )}
+          <ErrorNote error={error} />
+          {sent && <p className="t-15 secondary" role="status">Se houver uma conta com esse e-mail, enviamos um link para criar uma nova senha.</p>}
+          {mode === 'email' && <button type="button" className="btn btn-ghost account-forgot" onClick={() => go('forgot')}>Esqueci a senha</button>}
+        </Block>
+        <button type="submit" className="btn btn-primary account-btn" disabled={busy}>
+          {busy ? 'Só um instante…' : mode === 'signup' ? 'Criar conta' : mode === 'forgot' ? 'Enviar link' : 'Entrar'}
+        </button>
+        {mode === 'signup'
+          ? <button type="button" className="btn btn-ghost account-btn" onClick={() => go(entry)}>Já tenho conta</button>
+          : <button type="button" className="btn btn-ghost account-btn" onClick={() => go('signup')}>Ainda não tenho conta</button>}
+      </form>
+      {terms}
+    </GardenScreen>
   );
 }

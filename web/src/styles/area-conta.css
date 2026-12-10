@@ -1,0 +1,55 @@
+/* Nobi — estilos da seção conta no visual do jardim. Base em garden.css. */
+
+/* .btn.block herda o espaçamento do bloco de cor (.block); aqui o botão largo tem classe própria */
+.account-btn { width: 100%; }
+.btn-primary.account-btn, .account-screen .garden-foot .btn-primary { min-height: 56px; }
+.account-screen .btn-ghost { font-size: var(--nobi-text-lg); }
+.account-screen .garden-foot .btn-soft { background: var(--nobi-card); min-height: 54px; font-size: var(--nobi-text-lg); }
+.account-lead { font-weight: 800; overflow-wrap: anywhere; }
+
+/* Entrar */
+.account-entry .garden-title { font-size: 4.25rem; }
+.account-brand { padding: 26px 16px; text-align: center; }
+.account-brand .display { font-size: clamp(1.625rem, 8vw, 2rem); line-height: 1.02; }
+.account-fields { gap: 16px; }
+.account-fields .input::placeholder { color: var(--nobi-text-muted); opacity: 1; }
+.account-forgot { align-self: flex-start; padding: 0; margin: -4px 0 -8px; }
+.account-or::before, .account-or::after { content: ''; flex: 1; height: 1px; background: var(--nobi-border-strong); }
+.account-terms { max-width: 340px; margin: 4px auto 0; line-height: 1.5; }
+.account-terms a { text-decoration: underline; text-underline-offset: 3px; }
+:root[data-theme='dark'] .account-screen .form-error { color: #FF8A7A; }
+
+.password-box { position: relative; display: block; }
+.password-box .input { padding-right: 92px; }
+.password-box button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); min-height: 44px; padding: 0 12px; border: none; background: none; color: var(--nobi-text-muted); font-size: var(--nobi-text-base); font-weight: 600; }
+
+/* Volta depois de dias: escudo cheio é branco, gasto fica apagado */
+.comeback-shields .dot-badge { background: var(--nobi-blue-light); color: #3F6177; }
+.comeback-shields .on .dot-badge { background: #FFFFFF; color: #141218; }
+
+/* Ligando o Strava: espera sem porcentagem, porque o servidor não informa o andamento */
+.account-wait { height: 10px; border-radius: 5px; }
+.account-wait > span { width: 45%; border-radius: 5px; background: #141218; animation: account-wait 1.4s ease-in-out infinite alternate; }
+@keyframes account-wait { from { transform: translateX(0); } to { transform: translateX(122%); } }
+@media (prefers-reduced-motion: reduce) { .account-wait > span { animation: none; } }
+
+/* Instalar o app */
+.install-card { padding: 14px 8px 14px 16px; }
+
+/* Termos e Privacidade */
+.legal-screen .garden-top-in, .legal-screen .garden-body { max-width: 720px; }
+.legal-tabs { display: flex; gap: 2px; padding: 5px; border-radius: 27px; background: var(--nobi-card); }
+.legal-tabs a { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 22px; font-size: var(--nobi-text-base); font-weight: 600; }
+.legal-tabs a[aria-current='page'] { background: var(--nobi-solid); color: var(--nobi-on-solid); }
+.legal-doc { gap: 18px; line-height: 1.55; }
+.legal-doc .legal-text p, .legal-doc .legal-text li { font-size: var(--nobi-text-lg); line-height: 1.55; }
+.legal-doc .legal-text section { scroll-margin-top: calc(20px + env(safe-area-inset-top)); }
+.legal-doc .legal-text h2 { font-weight: 800; }
+.legal-index { border-radius: 18px; background: var(--nobi-field); padding: 0 16px; }
+.legal-index summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; cursor: pointer; list-style: none; }
+.legal-index summary::-webkit-details-marker { display: none; }
+.legal-index summary svg { transform: rotate(90deg); transition: transform var(--nobi-dur-fast); }
+.legal-index[open] summary svg { transform: rotate(-90deg); }
+.legal-index ol { list-style: none; margin: 0; padding: 0 0 10px; }
+.legal-index a { display: flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
+.legal-other a { text-decoration: underline; text-underline-offset: 3px; }

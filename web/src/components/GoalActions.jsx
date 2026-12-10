@@ -5,16 +5,40 @@ import { Chip, ErrorNote, Sheet } from './ui.jsx';
 import { api } from '../lib/api.js';
 import { useToast } from '../lib/toast.jsx';
 import { afterCheckin, afterPost, invalidateLoad } from '../lib/useLoad.js';
-import { CATEGORIES, CATEGORY_ORDER, GOAL_COLORS, KIND_LABEL, WEEK } from '../lib/format.js';
+import { CATEGORIES, CATEGORY_ORDER, GOAL_COLORS, KIND_LABEL, WEEK, goalColor } from '../lib/format.js';
 
 function NumberRow({ label, value, onChange, step = 1, min = 1, suffix }) {
   return (
-    <div className="card row between" style={{ padding: '8px 8px 8px 16px' }}>
-      <span className="t-15 strong">{label}: {value}{suffix ? ` ${suffix}` : ''}</span>
-      <div className="row gap-6">
+    <div className="row-group">
+      <div className="select-row">
+        <span className="grow t-15 strong">{label}: {value}{suffix ? ` ${suffix}` : ''}</span>
         <button type="button" className="icon-btn" aria-label={`Menos ${step}`} onClick={() => onChange(Math.max(min, value - step))} disabled={value <= min}><Icon name="minus" /></button>
         <button type="button" className="icon-btn" aria-label={`Mais ${step}`} onClick={() => onChange(value + step)}><Icon name="plus" /></button>
       </div>
+    </div>
+  );
+}
+
+/** Dias da semana em sete botões. value: dias em JS (0 = domingo). */
+export function DayPicker({ value, onToggle, label = 'Dias da semana' }) {
+  return (
+    <div className="day-picker" role="group" aria-label={label}>
+      {WEEK.map((w) => (
+        <button key={w.d} type="button" aria-pressed={value.includes(w.d)} aria-label={w.full} onClick={() => onToggle(w.d)}>{w.short}</button>
+      ))}
+    </div>
+  );
+}
+
+/** Cor do bloco da meta: mostra os tons do jardim e grava o código de sempre. */
+export function ColorPicker({ value, onChange }) {
+  return (
+    <div className="color-picker" role="radiogroup" aria-label="Cor do bloco">
+      {GOAL_COLORS.map(([hex, name]) => (
+        <button key={hex} type="button" role="radio" aria-checked={value === hex} aria-label={name} title={name} onClick={() => onChange(hex)} style={{ background: goalColor(hex) }}>
+          {value === hex && <Icon name="check" size={22} stroke={3} />}
+        </button>
+      ))}
     </div>
   );
 }
@@ -64,8 +88,8 @@ export function EditGoalSheet({ goal, open, onClose, onSaved }) {
         <span className="t-14 strong">Categoria</span>
         <div className="chips" role="group" aria-label="Categoria">
           {CATEGORY_ORDER.map((c) => (
-            <Chip key={c} small on={f.category === c} onClick={() => set('category', c)}>
-              <span style={{ width: 9, height: 9, borderRadius: 3, background: CATEGORIES[c].color }} aria-hidden="true" />{CATEGORIES[c].label}
+            <Chip key={c} on={f.category === c} onClick={() => set('category', c)}>
+              <span className="tone-dot" style={{ background: goalColor(CATEGORIES[c].color) }} aria-hidden="true" />{CATEGORIES[c].label}
             </Chip>
           ))}
         </div>
@@ -92,28 +116,16 @@ export function EditGoalSheet({ goal, open, onClose, onSaved }) {
       {goal.kind !== 'weekly' && (
         <div className="stack gap-8">
           <span className="t-14 strong">Dias que contam</span>
-          <div className="row gap-6" role="group" aria-label="Dias">
-            {WEEK.map((w) => {
-              const on = f.activeDays.includes(w.d);
-              return (
-                <button key={w.d} type="button" aria-pressed={on} aria-label={w.full} onClick={() => flip(w.d)}
-                  style={{ flex: 1, height: 44, borderRadius: 14, border: 'none', fontWeight: 700, background: on ? f.color : 'var(--nobi-card)', color: on ? '#FFFFFF' : 'var(--nobi-text-secondary)', boxShadow: on ? 'none' : 'inset 0 0 0 1px var(--nobi-border)' }}>
-                  {w.short}
-                </button>
-              );
-            })}
-          </div>
+          <DayPicker value={f.activeDays} onToggle={flip} label="Dias" />
         </div>
       )}
-      <div className="row gap-10 wrap" role="radiogroup" aria-label="Cor">
-        {GOAL_COLORS.map(([hex, name]) => (
-          <button key={hex} type="button" role="radio" aria-checked={f.color === hex} aria-label={name} onClick={() => set('color', hex)}
-            style={{ width: 44, height: 44, borderRadius: 16, border: 'none', background: hex, boxShadow: f.color === hex ? `0 0 0 3px var(--nobi-bg), 0 0 0 5px ${hex}` : 'none' }} />
-        ))}
+      <div className="stack gap-8">
+        <span className="t-14 strong">Cor do bloco</span>
+        <ColorPicker value={f.color} onChange={(hex) => set('color', hex)} />
       </div>
       <p className="t-13 muted">O tipo ({KIND_LABEL[goal.kind].toLowerCase()}) não muda, porque mudaria como a sequência é contada. Se precisar de outro tipo, crie um objetivo novo.</p>
       <ErrorNote error={error} />
-      <button type="button" className="btn btn-primary block" onClick={save} disabled={busy || !f.title.trim() || (goal.kind !== 'weekly' && !f.activeDays.length)}>{busy ? 'Salvando…' : 'Salvar'}</button>
+      <button type="button" className="btn btn-dark wide-btn tall-btn" onClick={save} disabled={busy || !f.title.trim() || (goal.kind !== 'weekly' && !f.activeDays.length)}>{busy ? 'Salvando…' : 'Salvar'}</button>
     </Sheet>
   );
 }
@@ -172,16 +184,16 @@ export default function GoalActions({ goal, meId, open, onClose, onRemoved, onCh
   if (step === 'edit') return <EditGoalSheet goal={goal} open={open} onClose={close} onSaved={(g) => onChanged?.(g)} />;
 
   const Item = ({ icon, label, desc, onClick, danger }) => (
-    <button type="button" className="list-row" onClick={onClick} disabled={busy} style={{ borderRadius: 16, color: danger ? 'var(--nobi-danger)' : undefined }}>
+    <button type="button" className={`list-row ${danger ? 'danger-row' : ''}`} onClick={onClick} disabled={busy}>
       <Icon name={icon} size={20} />
-      <span className="grow stack" style={{ gap: 1 }}><span className="t-15 strong">{label}</span>{desc && <span className="t-13 muted">{desc}</span>}</span>
+      <span className="grow stack" style={{ gap: 1 }}><span className="t-16" style={{ fontWeight: 600 }}>{label}</span>{desc && <span className="t-14 muted">{desc}</span>}</span>
     </button>
   );
 
   return (
     <Sheet open={open} onClose={close} title={step === 'menu' ? goal.title : step === 'confirm-delete' ? 'Excluir de vez?' : 'Sair do grupo?'}>
       {step === 'menu' && (
-        <div className="card flush card-list">
+        <div className="list-card">
           {owner && <Item icon="edit" label="Editar" desc="nome, categoria, meta, dias e cor" onClick={() => setStep('edit')} />}
           {showDetails && <Item icon="calendar" label="Ver detalhes" desc="sequência, histórico e marcos" onClick={() => { close(); navigate(goal.shared?.endsAt ? `/desafios/${goal.id}` : `/metas/${goal.id}`); }} />}
           {!shared && <Item icon="download" label="Arquivar" desc="some das metas, mas dá para restaurar" onClick={archive} />}
@@ -193,16 +205,16 @@ export default function GoalActions({ goal, meId, open, onClose, onRemoved, onCh
         <>
           <p className="t-15 secondary">“{goal.title}” vai ser apagado com todos os registros e os posts sobre ele, incluindo fotos. Não dá para desfazer. Seu nível e suas conquistas continuam.</p>
           <p className="t-14 secondary">Se só quer tirar da frente, arquivar guarda o histórico.</p>
-          <button type="button" className="btn btn-dark block" style={{ background: 'var(--nobi-danger)', color: '#FFFFFF' }} onClick={destroy} disabled={busy}>{busy ? 'Excluindo…' : 'Excluir de vez'}</button>
-          <button type="button" className="btn btn-outline block" onClick={archive} disabled={busy}>Arquivar em vez disso</button>
-          <button type="button" className="btn btn-ghost block" onClick={() => setStep('menu')}>Voltar</button>
+          <button type="button" className="btn wide-btn danger-btn" onClick={destroy} disabled={busy}>{busy ? 'Excluindo…' : 'Excluir de vez'}</button>
+          <button type="button" className="btn btn-soft wide-btn" onClick={archive} disabled={busy}>Arquivar em vez disso</button>
+          <button type="button" className="btn btn-ghost wide-btn" onClick={() => setStep('menu')}>Voltar</button>
         </>
       )}
       {step === 'confirm-leave' && (
         <>
           <p className="t-15 secondary">Você deixa de participar de “{goal.title}”. Seus registros ficam no seu histórico, e o grupo continua sem você.</p>
-          <button type="button" className="btn btn-dark block" style={{ background: 'var(--nobi-danger)', color: '#FFFFFF' }} onClick={leave} disabled={busy}>Sair do grupo</button>
-          <button type="button" className="btn btn-ghost block" onClick={() => setStep('menu')}>Voltar</button>
+          <button type="button" className="btn wide-btn danger-btn" onClick={leave} disabled={busy}>Sair do grupo</button>
+          <button type="button" className="btn btn-ghost wide-btn" onClick={() => setStep('menu')}>Voltar</button>
         </>
       )}
     </Sheet>

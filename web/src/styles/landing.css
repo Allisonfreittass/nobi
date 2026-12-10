@@ -7,6 +7,9 @@ html:has(.lp) { scroll-behavior: smooth; }
 
 .lp {
   --lp-stage: #FE5542;
+  /* A landing segue com as cores de antes até ganhar o desenho novo */
+  --nobi-brasa: #FF5B2E; --nobi-orbita: #6C4DFF;
+  --nobi-cat-treino: #FF5B2E; --nobi-cat-leitura: #6C4DFF; --nobi-cat-estudo: #2E9C6A; --nobi-cat-habito: #3B82C4;
   --lp-ink: var(--nobi-tinta);
   --lp-paper: var(--nobi-papel);
   --lp-text-2: #3d3842;

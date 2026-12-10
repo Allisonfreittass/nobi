@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Icon from './Icon.jsx';
-import { BrotoHead } from './Broto.jsx';
+import { Block } from './Garden.jsx';
 import { Sheet } from './ui.jsx';
 import { api } from '../lib/api.js';
 import { useSession } from '../lib/session.jsx';
@@ -13,11 +13,12 @@ const dayName = (iso) => {
   return isYesterday ? 'ontem' : `${DAY[d.getUTCDay()]}, ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 };
 
+/** Escudos guardados: os disponíveis cheios, os outros só no contorno. Usa a cor do texto em volta. */
 export function ShieldIcons({ available, max = 3, size = 22 }) {
   return (
     <span className="row gap-4" aria-hidden="true">
       {Array.from({ length: max }, (_, i) => (
-        <Icon key={i} name="shield" size={size} stroke={2.2} style={i < available ? { color: 'var(--nobi-orbita)', fill: 'color-mix(in srgb, var(--nobi-orbita) 22%, transparent)' } : { color: 'var(--nobi-toggle-off)' }} />
+        <Icon key={i} name="shield" size={size} stroke={2.2} style={i < available ? { fill: 'currentColor' } : { opacity: 0.4 }} />
       ))}
     </span>
   );
@@ -39,7 +40,7 @@ export function ShieldsHelp({ open, onClose }) {
           </li>
         ))}
       </ul>
-      <button type="button" className="btn btn-dark block" onClick={onClose}>Entendi</button>
+      <button type="button" className="btn btn-dark" onClick={onClose}>Entendi</button>
     </Sheet>
   );
 }
@@ -52,14 +53,13 @@ export function ShieldsItem() {
   if (!s) return null;
   return (
     <>
-      <button type="button" className="card row gap-12 tap" onClick={() => setHelp(true)} style={{ border: 'none', textAlign: 'left', width: '100%' }} aria-label={`Escudos de sequência: ${s.available} de ${s.max}`}>
-        <ShieldIcons available={s.available} max={s.max} />
-        <span className="grow stack" style={{ gap: 1 }}>
-          <span className="strong t-15">Escudos de sequência · {s.available} de {s.max}</span>
-          <span className="t-13 muted">{s.available ? 'protegem sua sequência se você falhar um dia' : 'ganhe 1 a cada semana com 5 dias ativos'}</span>
+      <Block as="button" type="button" tone="blue" className="row-block" style={{ width: '100%' }} onClick={() => setHelp(true)} aria-label={`Escudos de sequência: ${s.available} de ${s.max}`}>
+        <span className="grow stack" style={{ gap: 2 }}>
+          <span className="title t-18" style={{ fontWeight: 800 }}>{s.available} de {s.max} escudos</span>
+          <span className="t-14" style={{ fontWeight: 500 }}>{s.available ? 'Falhou um dia? Eu seguro com um escudo.' : 'Uma semana com 5 dias ativos rende 1.'}</span>
         </span>
-        <Icon name="help" size={18} />
-      </button>
+        <ShieldIcons available={s.available} max={s.max} />
+      </Block>
       <ShieldsHelp open={help} onClose={() => setHelp(false)} />
     </>
   );
@@ -78,24 +78,26 @@ export function ShieldNotice() {
     api('/me/shields/seen', { method: 'POST' }).catch(() => {});
   }
   const title = saved
-    ? `O escudo segurou sua sequência ${dayName(last) === 'ontem' ? 'de ontem' : `de ${dayName(last)}`}`
-    : s.newlyEarned > 1 ? 'Você ganhou escudos de sequência' : 'Semana de constância! +1 escudo';
+    ? `Segurei sua sequência de ${dayName(last)}. De nada.`
+    : s.newlyEarned > 1 ? `+${s.newlyEarned} escudos. Eu carrego.` : 'Semana boa. +1 escudo.';
   const body = saved
-    ? `${saved > 1 ? `${saved} dias protegidos. ` : ''}${s.available ? `Ainda tem ${s.available} ${s.available === 1 ? 'escudo' : 'escudos'}.` : 'Seus escudos acabaram por enquanto: 5 dias ativos nesta semana rendem outro.'}`
-    : `Você tem ${s.available} de ${s.max}. Se falhar um dia, ele protege sua sequência.`;
+    ? `${saved > 1 ? `${saved} dias protegidos. ` : ''}${s.available ? `Ainda tem ${s.available} ${s.available === 1 ? 'escudo' : 'escudos'}.` : 'Os escudos acabaram por enquanto: 5 dias ativos nesta semana rendem outro.'}`
+    : `Você tem ${s.available} de ${s.max}. Falhou um dia? Eu seguro com um escudo.`;
+  // A folha fica fora do bloco de cor para não herdar o texto em tinta à noite
   return (
-    <section className="card row gap-12" role="status" style={{ padding: '12px 8px 12px 12px', boxShadow: 'inset 0 0 0 2px color-mix(in srgb, var(--nobi-orbita) 45%, transparent)' }}>
-      <span style={{ width: 48, height: 48, flexShrink: 0, position: 'relative' }} aria-hidden="true">
-        <BrotoHead size={48} />
-        <span style={{ position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: 11, background: 'var(--nobi-orbita)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 0 2px var(--nobi-card)' }}><Icon name="shield" size={13} stroke={2.6} /></span>
-      </span>
-      <div className="grow stack" style={{ gap: 2 }}>
-        <span className="strong t-15">{title}</span>
-        <span className="t-13 muted">{body}</span>
-        <button type="button" className="btn-link t-13 strong" style={{ border: 'none', background: 'none', padding: 0, alignSelf: 'flex-start', minHeight: 32, color: 'var(--nobi-text)' }} onClick={() => setHelp(true)}>Como funciona</button>
+    <>
+    <Block tone="blue" role="status">
+      <div className="stack gap-4">
+        <span className="title t-22" style={{ fontWeight: 800 }}>{title}</span>
+        <span className="t-15">{body}</span>
       </div>
-      <button type="button" className="btn btn-dark sm" onClick={ok}>Boa!</button>
-      <ShieldsHelp open={help} onClose={() => setHelp(false)} />
-    </section>
+      <div className="row gap-8 wrap">
+        <button type="button" className="btn btn-dark sm" onClick={ok}>Boa!</button>
+        <button type="button" className="btn btn-ghost sm" onClick={() => setHelp(true)}>Como funciona</button>
+        <span style={{ marginLeft: 'auto' }}><ShieldIcons available={s.available} max={s.max} /></span>
+      </div>
+    </Block>
+    <ShieldsHelp open={help} onClose={() => setHelp(false)} />
+    </>
   );
 }

@@ -3,42 +3,63 @@
 
 :root {
   /* Marca */
-  --nobi-brasa: #FF5B2E;
-  --nobi-orbita: #6C4DFF;
+  --nobi-brasa: #DE8F5A;
+  --nobi-orbita: #2F7D3B;
   --nobi-tinta: #141218;
-  --nobi-creme: #FFF1E4;
+  --nobi-creme: #FFFFFF;
   --nobi-papel: #F7F5F0;
   --nobi-branco: #FFFFFF;
 
   /* Sequência — exclusivo */
-  --nobi-dourado: #FFB224;
+  --nobi-dourado: #E9B949;
 
   /* Categorias (sempre com rótulo) */
-  --nobi-cat-treino: #FF5B2E;
-  --nobi-cat-leitura: #6C4DFF;
-  --nobi-cat-estudo: #2E9C6A;
-  --nobi-cat-habito: #3B82C4;
-  --nobi-cat-objetivo: #E0457B;
-  --nobi-cat-projeto: #141218;
+  --nobi-cat-treino: #C6D5A0;
+  --nobi-cat-leitura: #E9B949;
+  --nobi-cat-estudo: #8FBFAE;
+  --nobi-cat-habito: #93B9D1;
+  --nobi-cat-objetivo: #DE8F5A;
+  --nobi-cat-projeto: #D8CBB0;
 
   /* Texto */
-  --nobi-text: #141218;
-  --nobi-text-secondary: #4A4752;
-  --nobi-text-muted: #6B6872;
+  --nobi-text: #173F25;
+  --nobi-text-secondary: #33583D;
+  --nobi-text-muted: #567060;
   --nobi-text-on-brasa: #141218;   /* nunca branco sobre brasa */
   --nobi-text-on-orbita: #FFFFFF;
-  --nobi-text-streak: #B83A12;
+  --nobi-text-streak: #8A4A1C;
   --nobi-danger: #A3261B;
-  --nobi-success: #2E7A54;
+  --nobi-success: #246330;
 
   /* Superfícies */
-  --nobi-bg: #F7F5F0;
+  --nobi-bg: #EDF6E2;
   --nobi-card: #FFFFFF;
-  --nobi-soft: #FFF1E4;
-  --nobi-track: #EEEAE2;
-  --nobi-border: #E9E5DC;
-  --nobi-border-strong: #E4DDD0;
-  --nobi-toggle-off: #D8D2C6;
+  --nobi-soft: #FBF1D6;
+  --nobi-track: #E3EDD9;
+  --nobi-border: #DCE8D0;
+  --nobi-border-strong: #C5D6B8;
+  --nobi-toggle-off: #CBD5C5;
+
+  /* Jardim (dez/2026): céu, colinas e blocos. A barra do relógio usa a cor do céu. */
+  --nobi-sky-top: #A9DCF5;
+  --nobi-sky-low: #DDF2E4;
+  --nobi-hill-far: #9FD07A;
+  --nobi-hill-near: #7FBF57;
+  --nobi-field: #EFF5EA;          /* fundo de campo de texto */
+  --nobi-mark: #E3F0D8;           /* botão e selo discretos dentro de cartão branco */
+  --nobi-solid: #141218;          /* ação principal; inverte à noite */
+  --nobi-on-solid: #FFFFFF;
+  --nobi-leaf: #4E9A4B;
+  --nobi-stem: #3C7A3F;
+  --nobi-flame: #D9692B;
+
+  /* Blocos: texto sempre em tinta, de dia e de noite */
+  --nobi-mustard: #E9B949; --nobi-mustard-light: #F3D58A;
+  --nobi-blue: #93B9D1;    --nobi-blue-light: #C4DAE6;
+  --nobi-sage: #C6D5A0;    --nobi-sage-light: #E1EACB;
+  --nobi-teal: #8FBFAE;    --nobi-teal-light: #C9E2D9;
+  --nobi-clay: #DE8F5A;    --nobi-clay-light: #F3CDB0;
+  --nobi-sand: #D8CBB0;    --nobi-sand-light: #EDE5D3;
 
   /* Mascote (só no Broto — nunca em UI) */
   --nobi-folha: #7FB86A;
@@ -46,9 +67,9 @@
   --nobi-mascot-cheek: #E9A3A0;
   --nobi-mascot-ink: #1E1B1B;
 
-  /* Controles do sistema (switch, seleção): neutros. Coral só na ação principal e nas celebrações. */
-  --nobi-control-on: #141218;
-  --nobi-control-off: #D8D2C6;
+  /* Controles do sistema (switch, seleção): neutros. Seguem o botão principal. */
+  --nobi-control-on: #2F7D3B;
+  --nobi-control-off: #CBD5C5;
   --nobi-sheet-surface: rgba(255, 255, 255, 0.96);
   --nobi-sheet-inset: 8px;          /* folha destacada das bordas */
   --nobi-radius-sheet-floating: 34px;
@@ -80,15 +101,15 @@
   --nobi-space-5: 20px; --nobi-space-6: 24px; --nobi-space-8: 32px; --nobi-space-10: 40px;
 
   /* Raios */
-  --nobi-radius-sm: 11px; --nobi-radius-md: 14px; --nobi-radius-lg: 18px;
-  --nobi-radius-xl: 22px; --nobi-radius-card: 24px; --nobi-radius-sheet: 32px;
+  --nobi-radius-sm: 14px; --nobi-radius-md: 18px; --nobi-radius-lg: 22px;
+  --nobi-radius-xl: 26px; --nobi-radius-card: 32px; --nobi-radius-sheet: 32px;
   --nobi-radius-pill: 999px;
 
   /* Sombras */
-  --nobi-shadow-card: 0 1px 0 #E9E5DC;
+  --nobi-shadow-card: none;
   --nobi-shadow-segment: 0 1px 3px rgba(20, 18, 24, 0.12);
-  --nobi-shadow-primary: inset 0 -4px 0 rgba(0, 0, 0, 0.12);
-  --nobi-shadow-fab: 0 10px 20px -8px rgba(255, 91, 46, 0.7);
+  --nobi-shadow-primary: none;
+  --nobi-shadow-fab: 0 10px 20px -10px rgba(23, 63, 37, 0.55);
 
   /* Tamanhos */
   --nobi-touch-min: 44px;

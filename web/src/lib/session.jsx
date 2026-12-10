@@ -13,7 +13,6 @@ function applyPrefs(prefs) {
   const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   root.dataset.theme = dark ? 'dark' : 'light';
   root.classList.toggle('no-mascot-motion', prefs?.mascotMotion === false);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#141218' : '#F7F5F0');
   refreshStatusBar();
 }
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { BrotoHero } from '../components/Broto.jsx';
+import { Block, GardenScreen, Plant } from '../components/Garden.jsx';
 import { useWearAccessory } from '../components/BrotoCloset.jsx';
 import Icon from '../components/Icon.jsx';
 import { useSession } from '../lib/session.jsx';
@@ -8,33 +8,30 @@ import { useShare } from '../lib/share.jsx';
 import { useToast } from '../lib/toast.jsx';
 import { api } from '../lib/api.js';
 import { afterPost } from '../lib/useLoad.js';
-import { CATEGORIES, WEEK, weekOrder } from '../lib/format.js';
-import { useStatusBar } from '../lib/statusBar.js';
+import { CATEGORIES, WEEK, goalTone, weekOrder } from '../lib/format.js';
 
 const CONFETTI = [
-  { left: 40, top: 120, w: 14, h: 14, r: 4, c: 'var(--nobi-creme)', rot: 20 },
-  { right: 52, top: 96, w: 18, h: 18, r: 9, c: 'var(--nobi-orbita)' },
-  { right: 36, top: 250, w: 10, h: 22, r: 5, c: 'var(--nobi-tinta)', rot: -30 },
-  { left: 30, top: 300, w: 12, h: 12, r: 6, c: 'var(--nobi-dourado)' },
-  { left: 100, top: 70, w: 8, h: 18, r: 4, c: 'var(--nobi-orbita)', rot: 40 },
+  { left: '9%', top: 150, w: 14, h: 14, r: 4, c: 'var(--nobi-mustard)', rot: 20 },
+  { right: '12%', top: 128, w: 16, h: 16, r: 8, c: 'var(--nobi-clay)' },
+  { right: '8%', top: 270, w: 10, h: 22, r: 5, c: 'var(--nobi-blue)', rot: -30 },
+  { left: '7%', top: 290, w: 12, h: 12, r: 6, c: 'var(--nobi-sage)' },
+  { left: '22%', top: 214, w: 8, h: 18, r: 4, c: 'var(--nobi-teal)', rot: 40 },
 ];
+const PLANTS = [['tree', 112, 4], ['seedling', 78, 20], ['tree', 70, 72], ['tree', 96, 82]];
 
 function texts(c) {
-  const cat = CATEGORIES[c.category] || CATEGORIES.objetivo;
   if (c.kind === 'milestone') {
-    return {
-      title: c.finished ? ['Projeto', 'entregue!'] : ['Marco', 'concluído!'],
-      body: c.finished ? `Todos os marcos de “${c.goalTitle}” estão feitos. Que orgulho.` : `“${c.title}” está feito. Um passo a mais em “${c.goalTitle}”.`,
-      share: `Marco: ${c.title}`,
-    };
+    return c.finished
+      ? { title: 'Entregue.', sub: `“${c.goalTitle}”, do começo ao fim. Reparei.`, label: 'Projeto completo', head: c.goalTitle, share: `Marco: ${c.title}` }
+      : { title: 'Nada mal.', sub: `Um passo a mais em “${c.goalTitle}”.`, label: 'Marco feito', head: c.title, share: `Marco: ${c.title}` };
   }
-  const weeks = c.unit === 'weeks';
-  const body = weeks
-    ? `Você bateu “${c.goalTitle}” ${c.count} semanas seguidas.`
-    : c.count === 7
-      ? `Você ${cat.verb} todos os dias desta semana. Mantenha a sequência pra ela continuar assim.`
-      : `${c.count} dias seguidos de ${cat.label.toLowerCase()}.`;
-  return { title: [`${c.count} ${weeks ? 'semanas' : 'dias'}`, 'seguidos!'], body, share: `${c.count} ${weeks ? 'semanas' : 'dias'} seguidos · ${c.goalTitle}` };
+  const unit = c.unit === 'weeks' ? 'semanas' : 'dias';
+  return {
+    title: 'Nada mal.',
+    sub: c.becameGolden ? `“${c.goalTitle}” em dia. Agora eu fico dourado.` : `“${c.goalTitle}” em dia. Eu contei.`,
+    unit,
+    share: `${c.count} ${unit} ${c.unit === 'weeks' ? 'seguidas' : 'seguidos'} · ${c.goalTitle}`,
+  };
 }
 
 /** Acessório novo junto com a conquista: o Broto já aparece vestindo; dá para manter ou tirar. */
@@ -46,15 +43,17 @@ function NewAccessory({ item }) {
     if (await wear(state === 'on' ? null : item.id)) setState(state === 'on' ? 'off' : 'on');
   }
   return (
-    <div className="row gap-10" style={{ marginTop: 16, padding: '10px 10px 10px 16px', borderRadius: 18, background: 'rgba(20,18,24,0.12)' }}>
-      <span className="t-14 grow"><strong>Acessório novo:</strong> {item.name}</span>
+    <Block tone="sand" as="div" className="row-block">
+      <span className="grow stack" style={{ gap: 1 }}>
+        <span className="t-14 strong">Acessório novo</span>
+        <span className="title t-20" style={{ fontWeight: 800 }}>{item.name}</span>
+      </span>
       <button type="button" className="btn sm btn-dark" onClick={toggle}>{state === 'on' ? 'Tirar' : 'Vestir'}</button>
-    </div>
+    </Block>
   );
 }
 
 export default function Achievement() {
-  useStatusBar('#FF5B2E'); // topo colorido: faixa do relógio na mesma cor
   const { state } = useLocation();
   const navigate = useNavigate();
   const { me } = useSession();
@@ -84,52 +83,57 @@ export default function Achievement() {
     share({ ...body, title: t.share }, done);
   }
 
+  const showWeek = c.kind === 'streak' && c.unit === 'days' && week.length === 7;
+  const dayText = (d) => (d.state === 'done' ? 'feito' : d.state === 'rest' ? 'descanso' : d.state === 'future' ? 'ainda não chegou' : 'sem registro');
+
   return (
-    <div className="block-brasa" style={{ minHeight: '100dvh', position: 'relative', overflow: 'hidden' }}>
+    <div className="achievement">
       {CONFETTI.map((p, i) => (
-        <span key={i} aria-hidden="true" className="nobi-pop" style={{ position: 'absolute', left: p.left, right: p.right, top: p.top, width: p.w, height: p.h, borderRadius: p.r, background: p.c, transform: p.rot ? `rotate(${p.rot}deg)` : undefined, animationDelay: `${i * 80}ms` }} />
+        <span key={i} aria-hidden="true" className="nobi-pop confetti" style={{ left: p.left, right: p.right, top: p.top, width: p.w, height: p.h, borderRadius: p.r, background: p.c, rotate: p.rot ? `${p.rot}deg` : undefined, animationDelay: `${i * 80}ms` }} />
       ))}
-      <div className="stack center" style={{ maxWidth: 440, margin: '0 auto', minHeight: '100dvh', padding: 'calc(56px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom))', position: 'relative' }}>
-        <span className="label-caps" style={{ padding: '7px 14px', borderRadius: 16, background: 'rgba(20,18,24,0.12)' }}>Nova conquista</span>
-        <div style={{ marginTop: 24, width: 220, height: 220, borderRadius: '28%', overflow: 'hidden' }}>
-          <BrotoHero variant="comemorando" title="Broto comemorando sua conquista" priority tickle zoom={1} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        </div>
-        <div aria-hidden="true" style={{ width: 150, height: 14, borderRadius: '50%', background: 'rgba(20,18,24,0.18)', marginTop: 4 }} />
-        <h1 className="display t-64 nobi-pop" style={{ marginTop: 26, textAlign: 'center' }}>{t.title[0]}<br />{t.title[1]}</h1>
-        <p className="t-16" style={{ marginTop: 14, textAlign: 'center', maxWidth: 320, fontSize: '1.0625rem', lineHeight: 1.45 }}>{t.body}</p>
-        {c.accessory && <NewAccessory item={c.accessory} />}
-
-        {c.kind === 'streak' && c.unit === 'days' && week.length === 7 && (
-          <ol className="row gap-8" style={{ listStyle: 'none', padding: 0, margin: '24px 0 0' }} aria-label="Esta semana">
-            {week.map((d, i) => {
-              const label = order[i]?.label || WEEK[i].label;
-              const isToday = d.today;
-              const ok = d.state === 'done';
-              return (
-                <li key={d.date} className="stack center gap-6">
-                  <span className={isToday ? 'nobi-pop' : ''} style={{
-                    width: 38, height: 38, borderRadius: 13, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    background: isToday && ok ? 'var(--nobi-creme)' : ok ? 'var(--nobi-tinta)' : 'rgba(20,18,24,0.12)',
-                    boxShadow: isToday ? '0 0 0 3px var(--nobi-tinta)' : 'none', color: isToday ? 'var(--nobi-tinta)' : 'var(--nobi-creme)', animationDelay: '300ms',
-                  }}>
-                    {ok && <Icon name="check" size={18} stroke={2.8} />}
-                  </span>
-                  <span className="t-12" style={{ fontWeight: isToday ? 700 : 600 }}>{label}</span>
-                  <span className="sr-only">{ok ? 'feito' : d.state === 'rest' ? 'descanso' : d.state === 'future' ? 'ainda não chegou' : 'sem registro'}</span>
-                </li>
-              );
-            })}
-          </ol>
+      <GardenScreen
+        hero
+        nav={false}
+        title={t.title}
+        sub={t.sub}
+        pose="still"
+        poseSize={260}
+        poseTitle="Broto de pé, de olho na sua conquista"
+        plants={PLANTS}
+        foot={(
+          <>
+            <button type="button" className="btn btn-dark lg" onClick={onShare} disabled={busy}>Mostrar para os amigos</button>
+            <button type="button" className="btn btn-ghost" onClick={done}>Voltar ao jardim</button>
+          </>
         )}
-
-        <div style={{ flex: 1, minHeight: 28 }} />
-        <div className="stack gap-10" style={{ width: '100%' }}>
-          <button type="button" className="btn btn-dark lg block" onClick={onShare} disabled={busy} style={{ background: 'var(--nobi-tinta)', color: '#FFFFFF' }}>
-            <Icon name="share" size={19} /> Compartilhar no feed
-          </button>
-          <button type="button" className="btn btn-ghost block" style={{ height: 52, fontSize: 'var(--nobi-text-lg)', color: 'var(--nobi-tinta)' }} onClick={done}>Agora não</button>
-        </div>
-      </div>
+      >
+        <Block tone={goalTone(CATEGORIES[c.category]?.color)} aria-label="Nova conquista" style={{ gap: 18 }}>
+          {t.unit ? (
+            <p className="row gap-12 nobi-pop" style={{ alignItems: 'center' }}>
+              <span className="big-num" style={{ fontSize: '5.5rem' }}>{c.count}</span>
+              <span className="title t-28" style={{ fontWeight: 800, lineHeight: 1.04 }}>{t.unit}<br />{c.unit === 'weeks' ? 'seguidas' : 'seguidos'}</span>
+            </p>
+          ) : (
+            <div className="row between gap-12" style={{ alignItems: 'flex-end' }}>
+              <span className="stack grow" style={{ gap: 2 }}>
+                <span className="t-14 strong">{t.label}</span>
+                <span className="title t-28" style={{ fontWeight: 800, overflowWrap: 'anywhere' }}>{t.head}</span>
+              </span>
+              <span style={{ marginBottom: -20 }}><Plant kind="tree" height={84} /></span>
+            </div>
+          )}
+          {showWeek && (
+            <div className="week-marks" role="img" aria-label={`Esta semana. ${week.map((d, i) => `${order[i]?.full || WEEK[i].full}: ${dayText(d)}`).join(', ')}`}>
+              {week.map((d, i) => (
+                <span key={d.date} className={`${d.state === 'done' ? 'on' : d.state === 'rest' ? 'off' : ''} ${d.today ? 'today' : ''}`} aria-hidden="true">
+                  <i>{d.state === 'done' && <Icon name="check" size={17} stroke={3} />}</i>{order[i]?.short || WEEK[i].short}
+                </span>
+              ))}
+            </div>
+          )}
+        </Block>
+        {c.accessory && <NewAccessory item={c.accessory} />}
+      </GardenScreen>
     </div>
   );
 }

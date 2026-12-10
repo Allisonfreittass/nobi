@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Icon from './Icon.jsx';
-import { BrotoHead } from './Broto.jsx';
+import { BrotoFace } from './Broto.jsx';
 
 /** Switch do sistema: checkbox real com role="switch" (DESIGN.md 8.3). */
 export function Toggle({ checked, onChange, label, disabled }) {
@@ -56,16 +57,15 @@ export function Avatar({ user, size = 40, ring, className = '' }) {
   const ringClass = ring ? `ring-${ring}` : '';
   let inner = <span style={{ fontSize: '38cqi', lineHeight: 1 }}>{(user?.name || '?').trim().charAt(0).toUpperCase()}</span>;
   if (user?.avatarUrl === 'broto') {
-    // Ícone do app (cabeça sobre coral) preenchendo o círculo do avatar
-    style.background = 'var(--nobi-brasa)';
-    inner = <BrotoHead size={size} />;
+    style.background = '#C4DAE6';
+    inner = <BrotoFace size={size} />;
   } else if (user?.avatarUrl) {
     inner = <img src={user.avatarUrl} alt="" loading="lazy" decoding="async" width={size} height={size} />;
   }
   return <span className={`avatar ${ringClass} ${className}`} style={style} aria-hidden="true">{inner}</span>;
 }
 
-export function ProgressBar({ value, color = 'var(--nobi-brasa)', height = 8, label }) {
+export function ProgressBar({ value, color = 'var(--bar-fill, #7F9C55)', height = 8, label }) {
   const pct = Math.round(Math.max(0, Math.min(1, value || 0)) * 100);
   return (
     <div className="bar" style={{ height }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={label}>
@@ -74,7 +74,7 @@ export function ProgressBar({ value, color = 'var(--nobi-brasa)', height = 8, la
   );
 }
 
-export function RingProgress({ value, size = 72, thickness = 9, children, color = 'var(--nobi-brasa)' }) {
+export function RingProgress({ value, size = 72, thickness = 9, children, color = 'var(--bar-fill, #7F9C55)' }) {
   const pct = Math.round(Math.max(0, Math.min(1, value || 0)) * 100);
   return (
     <div className="ring-progress" style={{ width: size, height: size, background: `conic-gradient(${color} ${pct}%, var(--nobi-track) 0)` }}>
@@ -172,7 +172,8 @@ export function Sheet({ open, onClose, title, children, labelledBy, routed = fal
     if (dy > 110) onCloseRef.current?.();
   };
 
-  return (
+  // No body: aberta de dentro de um bloco de cor, a folha não pode herdar as cores dele
+  return createPortal(
     <dialog
       ref={dialogRef}
       className="sheet-dialog"
@@ -196,7 +197,8 @@ export function Sheet({ open, onClose, title, children, labelledBy, routed = fal
           {children}
         </div>
       </div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
 

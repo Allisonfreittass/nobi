@@ -6,8 +6,8 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#FF5B2E",
-  "theme_color": "#FF5B2E",
+  "background_color": "#A9DCF5",
+  "theme_color": "#A9DCF5",
   "icons": [
     {
       "src": "/icon/nobi-icon-192.png?v=2",

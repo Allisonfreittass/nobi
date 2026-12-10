@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
-import Broto from '../../components/Broto.jsx';
-import { brotoOf } from '../../lib/session.jsx';
-import { ErrorNote, Sheet, SelectRow, Skeleton, RingProgress } from '../../components/ui.jsx';
+import { Block, Dot, GroupTitle } from '../../components/Garden.jsx';
+import { ErrorNote, Sheet, SelectRow, Skeleton } from '../../components/ui.jsx';
 import { TaskRow, ObjectiveCard, RoutineRow, CheckCircle, useTaskToggle, shortDay } from '../../components/metas/parts.jsx';
 import { api } from '../../lib/api.js';
 import { useLoad } from '../../lib/useLoad.js';
 import { useToast } from '../../lib/toast.jsx';
-import { goalColor } from '../../lib/format.js';
+import { goalTone } from '../../lib/format.js';
 
 const MAX = 3;
 
@@ -43,10 +42,10 @@ function AddPriority({ open, onClose, candidates, goals, onAdded }) {
       {candidates.length > 0 && (
         <section className="stack gap-6">
           <h3 className="t-14 strong muted">Ou escolha uma tarefa</h3>
-          <div className="card flush card-list">
+          <div className="list-card">
             {candidates.map((t) => (
               <button key={t.id} type="button" className="list-row" onClick={() => pick(t)} disabled={busy}>
-                <span style={{ width: 10, height: 10, borderRadius: 4, background: goalColor(t.goal?.color), flexShrink: 0 }} aria-hidden="true" />
+                <Dot tone={goalTone(t.goal?.color)} icon="target" size={40} />
                 <span className="grow stack" style={{ gap: 1 }}>
                   <span className="t-15" style={{ fontWeight: 500 }}>{t.title}</span>
                   <span className="t-12 muted">{t.goal?.title}{t.dueDate ? ` · ${shortDay(t.dueDate)}` : ''}</span>
@@ -73,33 +72,33 @@ function Priorities({ items, setItems, candidates, goals, reload }) {
     try { await api(`/tasks/${t.id}`, { method: 'PATCH', body: { priority: false } }); } catch (e) { toast(e.message); reload(); }
   }
   return (
-    <section className="card priorities stack gap-6" aria-label="3 prioridades de hoje">
-      <div className="row between">
-        <h2 className="title t-18">3 prioridades de hoje</h2>
-        <span className="t-13" style={{ opacity: 0.7 }}>{done} de {items.length || MAX}</span>
+    <Block tone="mustard" aria-label="3 prioridades de hoje">
+      <div className="row between gap-12" style={{ alignItems: 'baseline' }}>
+        <h2 className="title t-22" style={{ fontWeight: 800 }}>3 prioridades de hoje</h2>
+        {items.length > 0 && <span className="t-14 strong">{done} de {items.length}</span>}
       </div>
-      {items.length === 0 && <p className="t-14" style={{ opacity: 0.75 }}>Escolha até 3 coisas que fariam o dia valer. O resto pode esperar.</p>}
-      <div className="stack">
-        {items.map((t) => (
-          <div key={t.id} className="task-row">
-            <CheckCircle light done={t.done} onClick={() => toggle(t)} label={`${t.done ? 'Desfazer' : 'Concluir'} ${t.title}`} />
-            <div className="grow stack" style={{ gap: 1, minWidth: 0 }}>
-              <span className="t-15" style={{ fontWeight: 600, textDecoration: t.done ? 'line-through' : 'none', opacity: t.done ? 0.6 : 1 }}>{t.title}</span>
-              <span className="row gap-6 t-12 ellipsis" style={{ opacity: 0.7 }}>
-                <span style={{ width: 8, height: 8, borderRadius: 3, background: t.goal?.color === '#141218' ? '#8B8594' : t.goal?.color, flexShrink: 0 }} />{t.goal?.title}
-              </span>
+      {items.length === 0 && <p className="t-15">Escolha até 3 coisas que fariam o dia valer. O resto pode esperar.</p>}
+      {items.length > 0 && (
+        <div className="stack">
+          {items.map((t) => (
+            <div key={t.id} className="task-row">
+              <CheckCircle light done={t.done} onClick={() => toggle(t)} label={`${t.done ? 'Desfazer' : 'Concluir'} ${t.title}`} />
+              <div className="grow stack" style={{ gap: 1, minWidth: 0 }}>
+                <span className="t-16" style={{ fontWeight: 600, textDecoration: t.done ? 'line-through' : 'none' }}>{t.title}</span>
+                {t.goal?.title && <span className="t-13 muted ellipsis">{t.goal.title}</span>}
+              </div>
+              <button type="button" className="more-btn" style={{ margin: '0 -8px 0 0' }} aria-label={`Tirar ${t.title} das prioridades`} onClick={() => unpick(t)}><Icon name="close" size={16} /></button>
             </div>
-            <button type="button" className="icon-btn plain" aria-label={`Tirar ${t.title} das prioridades`} onClick={() => unpick(t)} style={{ color: 'inherit', opacity: 0.6, width: 36 }}><Icon name="close" size={16} /></button>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
       {items.length < MAX && (
-        <button type="button" className="btn sm" style={{ alignSelf: 'flex-start', background: 'rgba(255,255,255,0.12)', color: 'inherit' }} onClick={() => navigate('#prioridade')}>
+        <button type="button" className="btn btn-soft sm" style={{ alignSelf: 'flex-start' }} onClick={() => navigate('#prioridade')}>
           <Icon name="plus" size={16} /> Adicionar prioridade
         </button>
       )}
       <AddPriority open={open} onClose={() => navigate(-1)} candidates={candidates} goals={goals} onAdded={reload} />
-    </section>
+    </Block>
   );
 }
 
@@ -116,37 +115,35 @@ function Late({ items, setItems }) {
   const today = new Date();
   const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   return (
-    <section className="stack gap-8" aria-label="Ficou pra trás">
-      <div className="section-head"><h2 className="title t-20">Ficou pra trás</h2><span className="t-13 muted">sem pressa, decide aqui</span></div>
-      <div className="card late-card stack" style={{ padding: '4px 14px' }}>
-        <div className="task-list">
-          {items.map((t) => (
-            <div key={t.id} className="stack gap-6" style={{ padding: '10px 0' }}>
-              <div className="row gap-10">
-                <span style={{ width: 10, height: 10, borderRadius: 4, background: goalColor(t.goal?.color), flexShrink: 0 }} aria-hidden="true" />
-                <span className="grow stack" style={{ gap: 1, minWidth: 0 }}>
-                  <span className="t-15" style={{ fontWeight: 500 }}>{t.title}</span>
-                  <span className="t-12 muted">{t.goal?.title} · era para {shortDay(t.dueDate)}</span>
-                </span>
-                <button type="button" className="icon-btn plain" aria-label={`Remover ${t.title}`} onClick={() => remove(t)} style={{ width: 36 }}><Icon name="close" size={16} /></button>
-              </div>
-              <div className="row gap-8" style={{ paddingLeft: 20 }}>
-                <button type="button" className="btn btn-soft sm" onClick={() => patch(t, { dueDate: iso }, 'Foi para hoje.')}>Fazer hoje</button>
-                <label className="btn btn-soft sm" style={{ position: 'relative' }}>
-                  Reagendar
-                  <input type="date" min={iso} aria-label={`Nova data para ${t.title}`} onChange={(e) => e.target.value && patch(t, { dueDate: e.target.value }, `Reagendada para ${shortDay(e.target.value)}.`)}
-                    style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', cursor: 'pointer', fontSize: 'var(--nobi-text-lg)' }} />
-                </label>
-              </div>
-            </div>
-          ))}
-        </div>
+    <Block tone="clay" aria-label="Ficou para trás">
+      <div className="stack gap-4">
+        <h2 className="title t-22" style={{ fontWeight: 800 }}>Ficou para trás</h2>
+        <p className="t-15">Sem drama, decide aqui.</p>
       </div>
-    </section>
+      {items.map((t) => (
+        <div key={t.id} className="block-inner stack gap-10">
+          <div className="row gap-10">
+            <span className="grow stack" style={{ gap: 1, minWidth: 0 }}>
+              <span className="t-16" style={{ fontWeight: 600 }}>{t.title}</span>
+              <span className="t-14 muted">{t.goal?.title ? `${t.goal.title} · ` : ''}era para {shortDay(t.dueDate)}</span>
+            </span>
+            <button type="button" className="more-btn" style={{ margin: 0 }} aria-label={`Remover ${t.title}`} onClick={() => remove(t)}><Icon name="close" size={16} /></button>
+          </div>
+          <div className="row gap-8 wrap">
+            <button type="button" className="btn btn-dark sm" onClick={() => patch(t, { dueDate: iso }, 'Foi para hoje.')}>Fazer hoje</button>
+            <label className="btn btn-soft sm" style={{ position: 'relative' }}>
+              Mudar a data
+              <input type="date" min={iso} aria-label={`Nova data para ${t.title}`} onChange={(e) => e.target.value && patch(t, { dueDate: e.target.value }, `Reagendada para ${shortDay(e.target.value)}.`)}
+                style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', cursor: 'pointer', fontSize: 'var(--nobi-text-lg)' }} />
+            </label>
+          </div>
+        </div>
+      ))}
+    </Block>
   );
 }
 
-export default function Hoje({ me }) {
+export default function Hoje({ me, workout }) {
   const navigate = useNavigate();
   const { data, error, loading, reload, setData } = useLoad('/metas?view=hoje');
   if (error) return <ErrorNote error={error} onRetry={reload} />;
@@ -162,12 +159,14 @@ export default function Hoje({ me }) {
 
   if (empty) {
     return (
-      <div className="card empty">
-        <div className="broto-plate"><Broto size={100} expression="padrao" {...brotoOf(me)} /></div>
-        <h2 className="title t-20">O que você quer construir?</h2>
-        <p className="secondary t-14" style={{ maxWidth: 300 }}>Crie um objetivo e ganhe uma sequência só dele. Pode ser pessoal ou com amigos.</p>
-        <button type="button" className="btn btn-primary" onClick={() => navigate('/metas/novo')}>Criar objetivo</button>
-      </div>
+      <>
+        <Block tone="mustard">
+          <h2 className="title t-28" style={{ fontWeight: 800 }}>O que vai ser?</h2>
+          <p className="t-15">Crie uma meta e ela ganha uma planta e uma sequência só dela. Pode ser pessoal ou com amigos.</p>
+          <button type="button" className="btn btn-dark" style={{ alignSelf: 'flex-start' }} onClick={() => navigate('/metas/novo')}>Criar meta</button>
+        </Block>
+        {workout}
+      </>
     );
   }
 
@@ -176,29 +175,24 @@ export default function Hoje({ me }) {
       <Priorities items={data.priorities} setItems={setPart('priorities')} candidates={data.candidates} goals={goalsForTasks} reload={reload} />
 
       {data.routine.length > 0 && (
-        <section className="stack gap-10" aria-label="Rotina">
-          <div className="section-head">
-            <h2 className="title t-20">Rotina</h2>
-            <span className="row gap-8 t-13 muted">
-              <RingProgress value={todays.length ? doneCount / todays.length : 0} size={26} thickness={4}><span /></RingProgress>
-              {doneCount} de {todays.length} hoje
-            </span>
+        <section aria-label="Rotina" className="stack gap-8">
+          <GroupTitle right={`${doneCount} de ${todays.length} hoje`}>Rotina</GroupTitle>
+          <div className="list-card">
+            {data.routine.map((g) => <RoutineRow key={g.id} goal={g} meId={me.id} onChange={updateGoal} onRemoved={removeGoal} />)}
           </div>
-          <div className="routine-list">
-            {data.routine.map((g, i) => <RoutineRow key={g.id} goal={g} meId={me.id} onChange={updateGoal} onRemoved={removeGoal} last={i === data.routine.length - 1} />)}
-          </div>
-          <p className="t-12 muted">Cada hábito tem a sua sequência. Dê um horário a ele (em Editar) para entrar na linha do tempo.</p>
+        </section>
+      )}
+
+      {workout}
+
+      {data.objectives.length > 0 && (
+        <section aria-label="Objetivos" className="stack gap-8">
+          <GroupTitle right={`${data.objectives.length} ${data.objectives.length === 1 ? 'aberto' : 'abertos'}`}>Objetivos</GroupTitle>
+          {data.objectives.map((o) => <ObjectiveCard key={o.id} o={o} meId={me.id} onRemoved={removeGoal} />)}
         </section>
       )}
 
       {data.overdue.length > 0 && <Late items={data.overdue} setItems={setPart('overdue')} />}
-
-      {data.objectives.length > 0 && (
-        <section className="stack gap-10" aria-label="Objetivos">
-          <h2 className="title t-20">Objetivos</h2>
-          {data.objectives.map((o) => <ObjectiveCard key={o.id} o={o} meId={me.id} onRemoved={removeGoal} />)}
-        </section>
-      )}
     </>
   );
 }

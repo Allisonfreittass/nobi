@@ -5,19 +5,45 @@ import { Avatar, Sheet, StreakPill } from './ui.jsx';
 import ReportSheet from './ReportSheet.jsx';
 import { MentionInput, MentionText } from './Mentions.jsx';
 import { api } from '../lib/api.js';
-import { CATEGORIES, timeAgo, fmtNum, signed, unitShort } from '../lib/format.js';
+import { CATEGORIES, goalColor, goalTone, timeAgo, fmtNum, signed, unitShort } from '../lib/format.js';
+import { Plant, plantOfStreak } from './Garden.jsx';
 import { useToast } from '../lib/toast.jsx';
 import { useConfirm } from '../lib/confirm.jsx';
 import { patchCachedPost } from '../lib/useLoad.js';
 
-function Metric({ value, unit, caption }) {
+/** Número principal do registro (distância, páginas ou tempo) e o que sobra para a linha de baixo. */
+function mainMetric(m) {
+  const min = m.minutes ? `${fmtNum(m.minutes)} min` : null;
+  const pages = m.pages ? `${fmtNum(m.pages)} ${m.pages === 1 ? 'página' : 'páginas'}` : null;
+  const all = [m.km ? `${fmtNum(m.km)} km` : null, pages, min].filter(Boolean);
+  return { big: all[0] || null, rest: all.slice(1) };
+}
+
+const LABEL = { record: ['trophy', 'Recorde'], milestone: ['medal', null], start: ['sprout', null] };
+
+/** Bloco colorido do post: o que a pessoa fez, com a planta da sequência. */
+function PostBlock({ post, compact }) {
+  const m = post.metrics || {};
+  const { big, rest } = mainMetric(m);
+  const heading = post.kind === 'record' ? null : post.title;
+  const lead = heading || big || post.goalTitle;
+  if (!lead) return null;
+  const [icon, label] = LABEL[post.kind] || [];
+  const goal = post.goalTitle && lead !== post.goalTitle && !heading?.includes(post.goalTitle) ? post.goalTitle : null;
+  const delta = m.deltaVsLastMonth != null && !compact ? `${signed(m.deltaVsLastMonth)} vs. mês passado` : null;
+  const sub = [goal, heading && big, ...rest, delta].filter(Boolean).join(' · ');
+  const kind = post.kind === 'milestone' ? 'tree' : plantOfStreak({ current: m.streak || 0, unit: m.streakUnit });
   return (
-    <div className="stack gap-4" style={{ minWidth: 0 }}>
-      <span className="row gap-4" style={{ alignItems: 'baseline' }}>
-        <span className="num t-28" style={{ lineHeight: 1 }}>{value}</span>
-        {unit && <span className="t-14 strong">{unit}</span>}
-      </span>
-      {caption && <span className="t-12 muted">{caption}</span>}
+    <div className={`post-block tone-${goalTone(CATEGORIES[post.category]?.color)}`}>
+      <div className="grow stack" style={{ gap: 3 }}>
+        {(icon && label) && <span className="row gap-6 t-14 strong"><Icon name={icon} size={17} stroke={2.2} />{label}</span>}
+        <span className={`title ${!heading && big ? 't-30' : 't-22'} row gap-8`} style={{ fontWeight: 800 }}>
+          {(icon && !label) && <Icon name={icon} size={22} stroke={2.2} style={{ flexShrink: 0 }} />}
+          <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{lead}</span>
+        </span>
+        {sub && <span className="t-14" style={{ fontWeight: 500 }}>{sub}</span>}
+      </div>
+      <Plant kind={kind} height={compact ? 46 : 58} />
     </div>
   );
 }
@@ -48,29 +74,30 @@ function Comments({ post, onCount }) {
     onCount(-1);
   }
   return (
-    <div className="stack gap-10">
+    <div className="stack gap-4">
       {list.map((c) => (
-        <div key={c.id} className="row gap-10" style={{ alignItems: 'flex-start' }}>
-          <Avatar user={c.user} size={30} />
-          <div className="grow t-14" style={{ background: 'var(--nobi-bg)', borderRadius: 14, padding: '8px 12px' }}>
-            <Link to={`/u/${c.user.username}`} className="strong">{c.user.name.split(' ')[0]}</Link> <MentionText text={c.text} mentions={c.mentions} />
-            <span className="row gap-10 t-12 muted" style={{ marginTop: 2 }}>
-              {timeAgo(c.createdAt)}
-              {!c.mine && <button type="button" className="link-btn t-12 strong" onClick={() => field.current?.insertMention(c.user.username)}>Responder</button>}
+        <div key={c.id} className="comment-row">
+          <Link to={`/u/${c.user.username}`} tabIndex={-1} aria-hidden="true"><Avatar user={c.user} size={40} /></Link>
+          <div className="grow stack" style={{ gap: 1 }}>
+            <span className="row gap-8 between">
+              <Link to={`/u/${c.user.username}`} className="t-15 ellipsis" style={{ fontWeight: 600 }}>{c.user.name.split(' ')[0]}</Link>
+              <span className="t-13 muted" style={{ flexShrink: 0 }}>{timeAgo(c.createdAt)}</span>
             </span>
+            <span className="t-14" style={{ overflowWrap: 'anywhere' }}><MentionText text={c.text} mentions={c.mentions} /></span>
+            {!c.mine && <button type="button" className="comment-reply t-13 strong" onClick={() => field.current?.insertMention(c.user.username)}>Responder</button>}
           </div>
           {(c.mine || post.mine) && (
-            <button type="button" className="icon-btn plain" aria-label="Apagar comentário" onClick={() => remove(c)}><Icon name="trash" size={16} /></button>
+            <button type="button" className="icon-btn plain comment-tool" aria-label="Apagar comentário" onClick={() => remove(c)}><Icon name="trash" size={16} /></button>
           )}
           {!c.mine && !post.mine && (
-            <button type="button" className="icon-btn plain" aria-label={`Denunciar comentário de ${c.user.name}`} onClick={() => setReporting(c.id)} style={{ width: 32, opacity: 0.6 }}><Icon name="flag" size={15} /></button>
+            <button type="button" className="icon-btn plain comment-tool" aria-label={`Denunciar comentário de ${c.user.name}`} onClick={() => setReporting(c.id)}><Icon name="flag" size={15} /></button>
           )}
         </div>
       ))}
-      <form className="row gap-8" onSubmit={send}>
+      <form className="comment-form" onSubmit={send}>
         <label className="sr-only" htmlFor={`c-${post.id}`}>Comentar</label>
-        <MentionInput ref={field} postId={post.id} id={`c-${post.id}`} value={text} onChange={setText} placeholder="Comente ou marque alguém com @" />
-        <button type="submit" className="btn btn-dark sm" disabled={!text.trim()}>Enviar</button>
+        <MentionInput ref={field} postId={post.id} id={`c-${post.id}`} value={text} onChange={setText} placeholder="Comente ou marque com @" />
+        <button type="submit" className="log-btn" aria-label="Enviar comentário" disabled={!text.trim()}><Icon name="send" size={20} stroke={2.2} /></button>
       </form>
       <ReportSheet open={Boolean(reporting)} onClose={() => setReporting(null)} targetType="comment" targetId={reporting} />
     </div>
@@ -115,7 +142,7 @@ function EditPostSheet({ post, open, onClose, onSaved }) {
           <span className="switch"><input type="checkbox" role="switch" checked={dropPhoto} onChange={(e) => setDropPhoto(e.target.checked)} aria-label="Tirar a foto do post" /></span>
         </label>
       )}
-      <button type="button" className="btn btn-dark block" disabled={busy} onClick={save}>{busy ? 'Salvando…' : 'Salvar'}</button>
+      <button type="button" className="btn btn-dark" disabled={busy} onClick={save}>{busy ? 'Salvando…' : 'Salvar'}</button>
     </Sheet>
   );
 }
@@ -170,24 +197,20 @@ export default function PostCard({ post: initial, compact = false, onDelete, clu
   const canRemove = club?.canModerate;
   const hasMenu = canDelete || canEdit || canReport || canRemove;
 
-  const metrics = [];
-  if (m.km) metrics.push(<Metric key="km" value={fmtNum(m.km)} unit="km" caption={m.minutes ? `${m.minutes} min` : undefined} />);
-  if (m.minutes && !m.km) metrics.push(<Metric key="min" value={m.minutes} unit="min" />);
-  if (m.pages) metrics.push(<Metric key="p" value={m.pages} unit="páginas" />);
-  if (m.deltaVsLastMonth != null && !compact) metrics.push(<Metric key="d" value={signed(m.deltaVsLastMonth)} caption="vs. mês passado" />);
+  const recap = ['weekly', 'year'].includes(post.kind);
 
   const reactors = post.reactorNames?.length
     ? `${post.reactorNames[0]}${post.reactionsCount - (post.reacted ? 1 : 0) > 1 ? ` e +${post.reactionsCount - (post.reacted ? 1 : 0) - 1}` : ''} reagi${post.reactionsCount - (post.reacted ? 1 : 0) > 1 ? 'ram' : 'u'}`
     : null;
 
   return (
-    <article className="card stack gap-14" aria-label={`Post de ${post.user.name}`}>
+    <article className="card post-card stack gap-12" aria-label={`Post de ${post.user.name}`}>
       <header className="row gap-12">
         <Link to={`/u/${post.user.username}`} aria-label={`Perfil de ${post.user.name}`}><Avatar user={post.user} size={44} /></Link>
         <div className="grow stack" style={{ gap: 2 }}>
-          <Link to={`/u/${post.user.username}`} className="strong t-15 ellipsis">{post.user.name}</Link>
-          <span className="row gap-6 t-13 secondary" style={{ flexWrap: 'wrap', rowGap: 0, whiteSpace: 'nowrap' }}>
-            <span style={{ width: 8, height: 8, flexShrink: 0, borderRadius: 3, background: cat.color }} aria-hidden="true" />
+          <Link to={`/u/${post.user.username}`} className="t-16 ellipsis" style={{ fontWeight: 600 }}>{post.user.name}</Link>
+          <span className="row gap-6 t-13 muted" style={{ flexWrap: 'wrap', rowGap: 0, whiteSpace: 'nowrap' }}>
+            <span style={{ width: 8, height: 8, flexShrink: 0, borderRadius: 3, background: goalColor(cat.color) }} aria-hidden="true" />
             {post.kind === 'weekly' ? 'Resumo da semana' : post.kind === 'year' ? 'Retrospectiva' : cat.label}<span aria-hidden="true">·</span>{timeAgo(post.createdAt)}
             {post.audience === 'public' ? <Icon name="globe" size={13} /> : <Icon name="users" size={13} />}
             <span className="sr-only">{post.audience === 'public' ? 'Público' : 'Amigos'}</span>
@@ -196,48 +219,37 @@ export default function PostCard({ post: initial, compact = false, onDelete, clu
           </span>
         </div>
         {m.streak > 1 && <StreakPill value={m.streak} unit={unitShort(m.streakUnit, m.streak)} active />}
-        {hasMenu && <button type="button" className="icon-btn plain" aria-label="Mais opções do post" onClick={() => setMenu(true)} style={{ width: 36 }}><Icon name="more" size={20} /></button>}
+        {hasMenu && <button type="button" className="icon-btn plain" aria-label="Mais opções do post" onClick={() => setMenu(true)} style={{ margin: '0 -10px 0 -6px' }}><Icon name="more" size={20} /></button>}
       </header>
 
-      {post.title && (
-        <span className="row gap-8 title t-18" style={{ alignSelf: 'flex-start' }}>
-          {post.kind === 'record' && <span className="block-brasa t-12 strong" style={{ padding: '4px 9px', borderRadius: 9, fontFamily: 'var(--nobi-font-body)', letterSpacing: 0 }}>Recorde</span>}
-          {post.kind === 'milestone' && <Icon name="medal" size={20} style={{ color: 'var(--nobi-orbita)' }} />}
-          {post.kind === 'start' && <Icon name="sprout" size={20} style={{ color: '#2E9C6A' }} />}
-          {post.kind !== 'record' && post.title}
-        </span>
-      )}
+      {recap ? post.title && <span className="title t-20" style={{ fontWeight: 800 }}>{post.title}</span> : <PostBlock post={post} compact={compact} />}
       {post.text && <p className={compact ? 't-14' : 't-15'} style={{ lineHeight: 1.5 }}><MentionText text={post.text} mentions={post.tags} /></p>}
 
       {post.photo && (
         <img src={post.photo.url} alt={post.text || `Foto de ${post.user.name}`} loading="lazy" decoding="async" width={post.photo.w} height={post.photo.h}
-          style={['weekly', 'year'].includes(post.kind)
-            ? { width: compact ? 'min(100%, 200px)' : 'min(100%, 300px)', height: 'auto', aspectRatio: '9 / 16', alignSelf: 'center', borderRadius: 22, background: 'var(--nobi-brasa)' }
-            : { width: '100%', height: 'auto', aspectRatio: `${post.photo.w} / ${post.photo.h}`, maxHeight: compact ? 260 : 520, objectFit: 'cover', borderRadius: 18, background: 'var(--nobi-track)' }} />
+          style={recap
+            ? { width: compact ? 'min(100%, 200px)' : 'min(100%, 300px)', height: 'auto', aspectRatio: '9 / 16', alignSelf: 'center', borderRadius: 24, background: 'var(--nobi-track)' }
+            : { width: '100%', height: 'auto', aspectRatio: `${post.photo.w} / ${post.photo.h}`, maxHeight: compact ? 260 : 520, objectFit: 'cover', borderRadius: 24, background: 'var(--nobi-track)' }} />
       )}
-      {metrics.length > 0 && (
-        <div className="row gap-20 wrap" style={{ padding: '12px 14px', borderRadius: 18, background: 'var(--nobi-bg)' }}>{metrics}</div>
-      )}
-
       <footer className="row gap-8 wrap">
-        <button type="button" className={`btn sm ${post.reacted ? 'btn-dark' : 'btn-soft'}`} style={{ height: 44 }} aria-pressed={post.reacted} onClick={react}>
+        <button type="button" className={`btn sm ${post.reacted ? 'btn-dark' : 'btn-soft'}`} aria-pressed={post.reacted} onClick={react}>
           <span className={pop ? 'nobi-bump' : ''} style={{ display: 'inline-flex' }}><Icon name="clap" size={18} /></span>
           Boa! {post.reactionsCount > 0 && <span>{post.reactionsCount}</span>}
         </button>
-        <button type="button" className="btn btn-soft sm" style={{ height: 44 }} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <button type="button" className="btn btn-soft sm" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           <Icon name="comment" size={18} /> {post.commentsCount > 0 ? post.commentsCount : 'Comentar'}
           <span className="sr-only">comentários</span>
         </button>
-        {reactors && !compact && <span className="t-13 muted grow" style={{ textAlign: 'right' }}>{reactors}</span>}
+        {reactors && !compact && <span className="t-13 muted grow ellipsis" style={{ textAlign: 'right', minWidth: 72 }}>{reactors}</span>}
       </footer>
       {open && <Comments post={post} onCount={(d) => setPost((p) => ({ ...p, commentsCount: p.commentsCount + d }))} />}
       {hasMenu && (
         <Sheet open={menu} onClose={() => setMenu(false)} title="Post">
-          <div className="card flush card-list">
+          <div className="list-card">
             {canEdit && <button type="button" className="list-row" onClick={() => { setMenu(false); setEditing(true); }}><Icon name="edit" size={20} /><span className="t-15 strong grow">Editar post</span></button>}
             {canDelete && <button type="button" className="list-row" onClick={() => { setMenu(false); remove(); }}><Icon name="trash" size={20} /><span className="t-15 strong grow">Apagar post</span></button>}
             {canRemove && !post.mine && <button type="button" className="list-row" onClick={removeFromClub}><Icon name="close" size={20} /><span className="grow stack" style={{ gap: 1 }}><span className="t-15 strong">Remover do clube</span><span className="t-13 muted">moderação</span></span></button>}
-            {canReport && <button type="button" className="list-row" style={{ color: 'var(--nobi-danger)' }} onClick={() => { setMenu(false); setReport(true); }}><Icon name="flag" size={20} /><span className="t-15 strong grow">Denunciar</span></button>}
+            {canReport && <button type="button" className="list-row danger-row" onClick={() => { setMenu(false); setReport(true); }}><Icon name="flag" size={20} /><span className="t-15 strong grow">Denunciar</span></button>}
           </div>
         </Sheet>
       )}

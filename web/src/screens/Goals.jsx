@@ -1,19 +1,18 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
-import GoalCard from '../components/GoalCard.jsx';
 import { PushCard } from '../components/PushPrompt.jsx';
 import { ShieldNotice } from '../components/Shields.jsx';
-import { Avatar, Segmented } from '../components/ui.jsx';
+import { Block, Dot, GardenScreen } from '../components/Garden.jsx';
+import { Avatar, Chip } from '../components/ui.jsx';
 import Hoje from './metas/Hoje.jsx';
 import { Semana, Mes, Concluidas } from './metas/Periodo.jsx';
 import { useLoad, invalidateLoad } from '../lib/useLoad.js';
 import { useSession } from '../lib/session.jsx';
 import { useToast } from '../lib/toast.jsx';
 import { api } from '../lib/api.js';
-import { longToday } from '../lib/format.js';
+import { capitalize, goalTone, longToday, monthName } from '../lib/format.js';
 import { useConfirm } from '../lib/confirm.jsx';
-import { ProgressBar } from '../components/ui.jsx';
 
 /** Treinos ativos na visão Hoje: a divisão do dia e o atalho para registrar as cargas. */
 function TreinoHoje() {
@@ -21,25 +20,18 @@ function TreinoHoje() {
   const { data } = useLoad('/treinos');
   const plans = (data || []).filter((p) => !p.progress.completed);
   if (!plans.length) return null;
-  return (
-    <section className="stack gap-8" aria-label="Treino de hoje">
-      <div className="section-head"><h2 className="title t-18">Treino de hoje</h2><Link to="/treinos" className="t-13 strong secondary">Biblioteca</Link></div>
-      <div className="card flush card-list">
-        {plans.slice(0, 3).map((p) => (
-          <div key={p.id} className="list-row">
-            <Link to={`/treinos/${p.id}`} className="grow stack plan-link" style={{ gap: 6, minWidth: 0 }}>
-              <span className="t-15 strong ellipsis">{p.todaySessionId ? `${p.name} · feito hoje` : `${p.next?.name || ''} · ${p.name}`}</span>
-              <ProgressBar value={p.progress.pct} height={6} label={`Progresso de ${p.name}`} />
-              <span className="t-12 muted">{p.progress.done} de {p.progress.total} treinos</span>
-            </Link>
-            {p.todaySessionId
-              ? <span className="check-circle" style={{ background: 'var(--nobi-control-on)', color: '#FFFFFF' }} aria-label="Feito hoje"><Icon name="check" size={16} stroke={2.8} /></span>
-              : p.next && <button type="button" className="btn btn-dark sm" onClick={() => navigate(`/treinos/${p.id}/sessao?dia=${p.next.key}`)}>Treinar</button>}
-          </div>
-        ))}
-      </div>
-    </section>
-  );
+  return plans.slice(0, 3).map((p) => (
+    <Block key={p.id} tone="sage" className="row-block" aria-label={`Treino de hoje: ${p.name}`}>
+      <Link to={`/treinos/${p.id}`} className="grow stack" style={{ gap: 2, minWidth: 0 }}>
+        <span className="t-14" style={{ fontWeight: 500 }}>{p.todaySessionId ? 'Treino feito hoje' : 'Treino de hoje'}</span>
+        <span className="title t-22" style={{ fontWeight: 800 }}>{p.todaySessionId ? p.name : p.next?.name || p.name}</span>
+        <span className="t-14 muted">{p.todaySessionId ? '' : `${p.name} · `}{p.progress.done} de {p.progress.total} treinos</span>
+      </Link>
+      {p.todaySessionId
+        ? <span className="check-mark on" style={{ width: 44, height: 44 }} aria-hidden="true"><Icon name="check" size={20} stroke={3} /></span>
+        : p.next && <button type="button" className="btn btn-dark" onClick={() => navigate(`/treinos/${p.id}/sessao?dia=${p.next.key}`)}>Treinar</button>}
+    </Block>
+  ));
 }
 
 function Invites({ onJoined }) {
@@ -57,18 +49,20 @@ function Invites({ onJoined }) {
   return (
     <section className="stack gap-8" aria-label="Convites">
       {data.map((inv) => (
-        <div key={inv.id} className="card row gap-12" style={{ boxShadow: 'inset 0 0 0 2px var(--nobi-orbita)' }}>
-          <Avatar user={inv.owner} size={40} />
-          <div className="grow stack" style={{ gap: 2 }}>
-            <span className="t-14"><strong>{inv.owner?.name.split(' ')[0]}</strong> chamou você para</span>
-            <span className="strong t-15 ellipsis">{inv.title}</span>
-            <span className="t-12 muted">{inv.mode === 'together' ? 'Juntos · sem competição' : 'Disputa · ranking semanal'}</span>
+        <Block key={inv.id} tone="blue" as="div">
+          <div className="row gap-12">
+            <Avatar user={inv.owner} size={46} />
+            <div className="grow stack" style={{ gap: 1, minWidth: 0 }}>
+              <span className="t-14"><strong>{inv.owner?.name.split(' ')[0]}</strong> chamou você para</span>
+              <span className="title t-20" style={{ fontWeight: 800 }}>{inv.title}</span>
+              <span className="t-14 muted">{inv.mode === 'together' ? 'Juntos · sem competição' : 'Disputa · ranking semanal'}</span>
+            </div>
           </div>
-          <div className="stack gap-6">
-            <button type="button" className="btn btn-orbita sm" onClick={() => answer(inv, true)}>Topar</button>
-            <button type="button" className="btn btn-ghost sm" onClick={() => answer(inv, false)}>Agora não</button>
+          <div className="row gap-8">
+            <button type="button" className="btn btn-dark" onClick={() => answer(inv, true)}>Topar</button>
+            <button type="button" className="btn btn-soft" onClick={() => answer(inv, false)}>Agora não</button>
           </div>
-        </div>
+        </Block>
       ))}
     </section>
   );
@@ -102,12 +96,12 @@ function Archived({ onRestored }) {
         Arquivados ({data.length}) <Icon name="chevron" size={16} style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform var(--nobi-dur-fast)' }} />
       </button>
       {open && (
-        <div className="card flush card-list">
+        <div className="list-card">
           {data.map((g) => (
             <div key={g.id} className="list-row">
-              <span style={{ width: 10, height: 10, borderRadius: 4, background: g.color, flexShrink: 0 }} aria-hidden="true" />
+              <Dot tone={goalTone(g.color)} icon="target" size={40} />
               <span className="grow t-15 strong ellipsis">{g.title}</span>
-              <button type="button" className="btn btn-outline sm" onClick={() => restore(g)}>Restaurar</button>
+              <button type="button" className="btn btn-soft sm" onClick={() => restore(g)}>Restaurar</button>
               <button type="button" className="icon-btn plain" aria-label={`Excluir ${g.title} de vez`} onClick={() => destroy(g)}><Icon name="trash" size={18} /></button>
             </div>
           ))}
@@ -117,7 +111,8 @@ function Archived({ onRestored }) {
   );
 }
 
-const VIEWS = [['hoje', 'Hoje'], ['semana', 'Semana'], ['mes', 'Mês'], ['concluidas', 'Concluídas']];
+const VIEWS = [['hoje', 'Hoje'], ['semana', 'Semana'], ['mes', 'Mês'], ['concluidas', 'Feitas']];
+const POSE = { hoje: 'still', semana: 'happy', mes: 'laugh', concluidas: 'happy' };
 
 export default function Goals() {
   const { me } = useSession();
@@ -125,36 +120,39 @@ export default function Goals() {
   const view = VIEWS.some(([v]) => v === params.get('visao')) ? params.get('visao') : 'hoje';
   const { reload } = useLoad('/goals');
   const [round, setRound] = useState(0);
+  const sub = { hoje: longToday(), semana: 'Esta semana', mes: capitalize(monthName(new Date().getMonth())), concluidas: 'Últimos 30 dias' }[view];
 
   return (
-    <div className="screen">
-      <header className="screen-head">
-        <div className="stack" style={{ gap: 2 }}>
-          <span className="t-14 secondary">{longToday()}</span>
-          <h1 className="title t-30">Metas</h1>
-        </div>
-        <div className="row gap-8">
+    <GardenScreen
+      title="Metas"
+      sub={sub}
+      pose={POSE[view]}
+      poseSize={130}
+      actions={(
+        <>
           <Link to="/treinos" className="icon-btn" aria-label="Treinos" title="Treinos"><Icon name="dumbbell" size={20} /></Link>
-          <Link to="/metas/novo" className="btn btn-dark sm"><Icon name="plus" size={18} /> Novo</Link>
-        </div>
-      </header>
-
-      <Segmented label="Período" className="bg-segment" value={view} options={VIEWS}
-        onChange={(v) => setParams(v === 'hoje' ? {} : { visao: v }, { replace: true })} />
+          <Link to="/metas/novo" className="icon-btn" aria-label="Criar meta" title="Criar meta"><Icon name="plus" size={21} /></Link>
+        </>
+      )}
+    >
+      <div className="chips" role="group" aria-label="Período">
+        {VIEWS.map(([v, text]) => (
+          <Chip key={v} on={view === v} onClick={() => setParams(v === 'hoje' ? {} : { visao: v }, { replace: true })}>{text}</Chip>
+        ))}
+      </div>
 
       {view === 'hoje' && (
         <>
           <ShieldNotice />
           <Invites onJoined={reload} />
           <PushCard />
+          <Hoje key={round} me={me} workout={<TreinoHoje />} />
+          <Archived onRestored={() => { invalidateLoad('/metas?view=hoje'); setRound((n) => n + 1); }} />
         </>
       )}
-      {view === 'hoje' && <Hoje key={round} me={me} />}
-      {view === 'hoje' && <TreinoHoje />}
       {view === 'semana' && <Semana me={me} />}
       {view === 'mes' && <Mes me={me} />}
       {view === 'concluidas' && <Concluidas />}
-      {view === 'hoje' && <Archived onRestored={() => { invalidateLoad('/metas?view=hoje'); setRound((n) => n + 1); }} />}
-    </div>
+    </GardenScreen>
   );
 }

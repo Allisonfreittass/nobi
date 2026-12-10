@@ -35,7 +35,7 @@ export function ConfirmProvider({ children }) {
               {opts.message && <p id="confirm-msg" className="t-15 secondary">{opts.message}</p>}
             </div>
             <div className="stack gap-8">
-              <button type="submit" className="btn btn-dark block" autoFocus style={opts.danger ? { background: 'var(--nobi-danger)', color: '#FFFFFF' } : undefined}>{opts.confirmLabel || 'Confirmar'}</button>
+              <button type="submit" className="btn btn-dark block" autoFocus style={opts.danger ? { background: '#A3261B', color: '#FFFFFF' } : undefined}>{opts.confirmLabel || 'Confirmar'}</button>
               <button type="button" className="btn btn-ghost block" onClick={() => finish(false)}>{opts.cancelLabel || 'Cancelar'}</button>
             </div>
           </form>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Icon from './Icon.jsx';
-import { BrotoHead } from './Broto.jsx';
+import { Block, Dot } from './Garden.jsx';
 import InstallCard from './InstallPrompt.jsx';
 import { usePush } from '../lib/push.js';
 import { useInstall } from '../lib/install.js';
@@ -26,7 +26,7 @@ export function PushCard() {
   const time = me.prefs?.reminderTime || '20:00';
   async function enable() {
     try {
-      if (await push.enable()) toast(`Combinado. Se faltar algo, o Broto avisa às ${time}.`);
+      if (await push.enable()) toast(`Combinado. Se faltar algo, eu aviso às ${time}.`);
     } catch (e) { toast(e.message); }
   }
   function dismiss() {
@@ -34,15 +34,15 @@ export function PushCard() {
     setHidden(true);
   }
   return (
-    <section className="card row gap-12" aria-label="Ativar lembrete" style={{ padding: '12px 8px 12px 12px' }}>
-      <span style={{ flexShrink: 0 }}><BrotoHead size={44} /></span>
+    <Block tone="card" className="row-block prompt-card" aria-label="Ativar lembrete">
+      <Dot tone="teal" icon="bell" />
       <div className="grow stack" style={{ gap: 1 }}>
-        <span className="strong t-15">Lembrete às {time}?</span>
-        <span className="t-13 muted">Um aviso por dia, só se faltar algo.</span>
+        <span className="t-16" style={{ fontWeight: 600 }}>Lembrete às {time}?</span>
+        <span className="t-14 muted">Um por dia, só se faltar algo.</span>
       </div>
       <button type="button" className="btn btn-dark sm" onClick={enable} disabled={push.busy}>Ativar</button>
       <button type="button" className="icon-btn plain" aria-label="Agora não" onClick={dismiss}><Icon name="close" size={18} /></button>
-    </section>
+    </Block>
   );
 }
 

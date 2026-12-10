@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
+import { Block } from '../../components/Garden.jsx';
 import ReportSheet from '../../components/ReportSheet.jsx';
 import { Avatar, ErrorNote, Sheet, Skeleton } from '../../components/ui.jsx';
 import { api } from '../../lib/api.js';
 import { useToast } from '../../lib/toast.jsx';
 import { useConfirm } from '../../lib/confirm.jsx';
-import { firstName, timeAgo } from '../../lib/format.js';
+import { firstName } from '../../lib/format.js';
+import { SheetItem } from './parts.jsx';
 
 const POLL_MS = 8000;
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
@@ -18,6 +20,7 @@ const dayLabel = (d) => {
   if (sameDay(d, y)) return 'Ontem';
   return new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
 };
+const clock = (d) => { const t = new Date(d); return `${t.getHours()}h${String(t.getMinutes()).padStart(2, '0')}`; };
 
 export default function ClubChat({ club, onSeen }) {
   const toast = useToast();
@@ -86,42 +89,46 @@ export default function ClubChat({ club, onSeen }) {
   if (error) return <ErrorNote error={error} />;
   if (!list) return <Skeleton height={240} />;
   return (
-    <section className="stack gap-10" aria-label="Conversa do clube">
-      {more && <button type="button" className="btn btn-soft sm" onClick={older}>Ver mensagens anteriores</button>}
-      {list.length === 0 && <p className="t-14 secondary">Ninguém falou nada ainda. Que tal dar oi?</p>}
-      <ol className="chat-list" aria-live="polite">
+    <section className="stack gap-8 talk" aria-label="Conversa do clube">
+      {more && <button type="button" className="btn btn-soft on-garden sm" style={{ alignSelf: 'center' }} onClick={older}>Ver mensagens anteriores</button>}
+      {list.length === 0 && (
+        <Block tone="teal">
+          <h2 className="title t-22" style={{ fontWeight: 800 }}>Silêncio total</h2>
+          <p className="t-15">Ninguém falou nada ainda. Um “oi” resolve.</p>
+        </Block>
+      )}
+      <ol className="talk-list" aria-live="polite">
         {list.map((m, i) => {
           const prev = list[i - 1];
           const newDay = !prev || !sameDay(prev.createdAt, m.createdAt);
           const grouped = prev && !newDay && prev.user.id === m.user.id;
           return (
             <li key={m.id}>
-              {newDay && <span className="chat-day">{dayLabel(m.createdAt)}</span>}
-              <div className={`chat-row${m.mine ? ' mine' : ''}`}>
-                {!m.mine && (grouped ? <span style={{ width: 32 }} /> : <Link to={`/u/${m.user.username}`} aria-label={m.user.name}><Avatar user={m.user} size={32} /></Link>)}
-                <button type="button" className={`chat-bubble${m.deleted ? ' deleted' : ''}`} onClick={() => !m.deleted && setActing(m)} aria-label={m.deleted ? 'Mensagem apagada' : `Mensagem de ${m.mine ? 'você' : m.user.name}: ${m.text}. Toque para opções`}>
-                  {!m.mine && !grouped && <span className="t-12 strong" style={{ display: 'block' }}>{firstName(m.user.name)}</span>}
-                  {m.deleted ? <em className="t-14">Mensagem apagada</em> : <span className="t-15" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.text}</span>}
-                  <span className="chat-time">{timeAgo(m.createdAt)}</span>
+              {newDay && <span className="talk-day">{dayLabel(m.createdAt)}</span>}
+              <div className={`talk-row${m.mine ? ' mine' : ''}`}>
+                {!m.mine && (grouped ? <span style={{ width: 36, flexShrink: 0 }} /> : <Link to={`/u/${m.user.username}`} aria-label={m.user.name}><Avatar user={m.user} size={36} /></Link>)}
+                <button type="button" className={`talk-bubble${m.deleted ? ' deleted' : ''}`} onClick={() => !m.deleted && setActing(m)} aria-label={m.deleted ? 'Mensagem apagada' : `Mensagem de ${m.mine ? 'você' : m.user.name}: ${m.text}. Toque para opções`}>
+                  <span className="talk-who">{[!grouped && (m.mine ? 'Você' : firstName(m.user.name)), clock(m.createdAt)].filter(Boolean).join(' · ')}</span>
+                  {m.deleted ? <em className="t-15">Mensagem apagada</em> : <span className="t-16" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.text}</span>}
                 </button>
               </div>
             </li>
           );
         })}
       </ol>
-      <div ref={bottom} />
-      <form className="chat-input row gap-8" onSubmit={send}>
+      <div ref={bottom} className="talk-end" />
+      <form className="talk-input" onSubmit={send}>
         <label className="grow"><span className="sr-only">Mensagem</span>
-          <input className="input" value={text} maxLength={500} onChange={(e) => setText(e.target.value)} placeholder="Mensagem para o clube" style={{ minHeight: 44, height: 44 }} />
+          <input value={text} maxLength={500} onChange={(e) => setText(e.target.value)} placeholder="Mensagem para o clube" enterKeyHint="send" autoComplete="off" />
         </label>
-        <button type="submit" className="btn btn-dark sm" disabled={!text.trim() || busy} aria-label="Enviar"><Icon name="send" size={18} /></button>
+        <button type="submit" className="log-btn" disabled={!text.trim() || busy} aria-label="Enviar"><Icon name="send" size={20} /></button>
       </form>
-      <p className="t-12 muted">Respeito acima de tudo. Viu algo fora das regras? Toque na mensagem e denuncie.</p>
+      <p className="t-13 secondary center">Respeito acima de tudo. Toque numa mensagem para denunciar.</p>
       <Sheet open={Boolean(acting)} onClose={() => setActing(null)} title="Mensagem">
-        <div className="card flush card-list">
-          {acting && !acting.mine && <button type="button" className="list-row" style={{ color: 'var(--nobi-danger)' }} onClick={() => { setReporting(acting.id); setActing(null); }}><Icon name="flag" size={20} /><span className="t-15 strong grow">Denunciar mensagem</span></button>}
-          {acting && (acting.mine || mod) && <button type="button" className="list-row" onClick={() => remove(acting)}><Icon name="trash" size={20} /><span className="grow stack" style={{ gap: 1 }}><span className="t-15 strong">Apagar mensagem</span>{!acting.mine && <span className="t-13 muted">moderação</span>}</span></button>}
-          {acting && !acting.mine && <Link to={`/u/${acting.user.username}`} className="list-row"><Icon name="user" size={20} /><span className="t-15 strong grow">Ver perfil de {firstName(acting.user.name)}</span></Link>}
+        <div className="list-card">
+          {acting && !acting.mine && <SheetItem icon="flag" label="Denunciar mensagem" danger onClick={() => { setReporting(acting.id); setActing(null); }} />}
+          {acting && (acting.mine || mod) && <SheetItem icon="trash" label="Apagar mensagem" desc={acting.mine ? null : 'moderação'} onClick={() => remove(acting)} />}
+          {acting && !acting.mine && <SheetItem icon="user" label={`Ver perfil de ${firstName(acting.user.name)}`} to={`/u/${acting.user.username}`} />}
         </div>
       </Sheet>
       <ReportSheet open={Boolean(reporting)} onClose={() => setReporting(null)} targetType="message" targetId={reporting} clubSlug={club.slug} />

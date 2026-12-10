@@ -1,16 +1,58 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
-import Broto from '../components/Broto.jsx';
-import { BackButton, ErrorNote, SelectRow, Skeleton } from '../components/ui.jsx';
+import { Block, Dot, GardenScreen } from '../components/Garden.jsx';
+import { ErrorNote, Segmented, Skeleton } from '../components/ui.jsx';
 import { api } from '../lib/api.js';
 import { useLoad, afterPost } from '../lib/useLoad.js';
-import { brotoOf, useSession } from '../lib/session.jsx';
+import { useSession } from '../lib/session.jsx';
 import { useToast } from '../lib/toast.jsx';
 import { drawWeeklyStory, canvasToBlob } from '../lib/storyCard.js';
 import { APP_NAME } from '../config.js';
 
 const addDays = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+/** Trocar de período: anterior, rótulo e próximo. Também usado em "Seu ano". */
+export function StepNav({ label, hint, prevLabel, nextLabel, onPrev, onNext, atEnd }) {
+  return (
+    <Block tone="card" as="div" className="row-block" style={{ padding: 10 }}>
+      <button type="button" className="icon-btn pf-step" aria-label={prevLabel} onClick={onPrev}><Icon name="back" /></button>
+      <span className="grow stack center" aria-live="polite">
+        <span className="title t-18" style={{ fontWeight: 800 }}>{label}</span>
+        <span className="t-13 muted">{hint}</span>
+      </span>
+      <button type="button" className="icon-btn pf-step" aria-label={nextLabel} onClick={onNext} disabled={atEnd}><Icon name="chevron" /></button>
+    </Block>
+  );
+}
+
+/** Imagem do card e as ações: compartilhar, publicar no feed e baixar. */
+export function StoryCard({ preview, alt, busy, audience, setAudience, onShare, onPublish, onDownload }) {
+  return (
+    <>
+      {preview ? <img className="pf-story" src={preview} alt={alt} /> : <Skeleton height="auto" style={{ width: 'min(100%, 366px)', aspectRatio: '9 / 16', alignSelf: 'center' }} />}
+      <button type="button" className="btn btn-primary" onClick={onShare} disabled={!preview || busy}>
+        <Icon name="share" size={19} /> {busy === 'share' ? 'Abrindo…' : 'Compartilhar no Instagram'}
+      </button>
+      <button type="button" className="btn btn-ghost" onClick={onDownload} disabled={!preview}><Icon name="download" size={18} /> Baixar imagem</button>
+      <Block tone="card" aria-label={`Publicar no ${APP_NAME}`}>
+        <h2 className="title t-20" style={{ fontWeight: 800 }}>Publicar no {APP_NAME}</h2>
+        <div className="pf-seg"><Segmented label="Para quem" value={audience} onChange={setAudience} options={[['friends', 'Amigos'], ['public', 'Todo mundo']]} /></div>
+        <button type="button" className="btn btn-soft" onClick={onPublish} disabled={!preview || busy}>{busy === 'post' ? 'Publicando…' : 'Publicar no feed'}</button>
+      </Block>
+    </>
+  );
+}
+
+/** Linha de detalhe: rótulo pequeno em cima, valor embaixo. */
+export function DetailRow({ tone, icon, label, value }) {
+  return (
+    <div className="list-row">
+      <Dot tone={tone} icon={icon} />
+      <span className="grow stack" style={{ gap: 1 }}><span className="t-14 muted">{label}</span><span className="t-16" style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{value}</span></span>
+    </div>
+  );
+}
 
 export default function Weekly() {
   const [params, setParams] = useSearchParams();
@@ -76,64 +118,50 @@ export default function Weekly() {
   const isLatest = !s || !latest.data || s.start >= latest.data.start;
   const go = (delta) => setParams(delta ? { inicio: addDays(s.start, delta * 7) } : {}, { replace: true });
 
+  const empty = s?.activeDays === 0;
+
   return (
-    <div className="screen no-nav">
-      <header className="screen-head">
-        <BackButton />
-        <h1 className="title t-20">Resumo da semana</h1>
-        <span style={{ width: 44 }} />
-      </header>
+    <GardenScreen
+      title="Sua semana"
+      back
+      nav={false}
+      pose={empty ? 'sad' : undefined}
+      poseTitle="Broto com saudade, guardando o seu lugar"
+      actions={s && !empty ? <button type="button" className="icon-btn" aria-label="Compartilhar" onClick={share} disabled={!preview || busy}><Icon name="share" size={21} /></button> : undefined}
+    >
       <ErrorNote error={error} onRetry={reload} />
       {!s && !error && <Skeleton height={520} />}
       {s && (
         <>
-          <div className="row between">
-            <button type="button" className="icon-btn" aria-label="Semana anterior" onClick={() => go(-1)}><Icon name="back" /></button>
-            <span className="stack center" style={{ gap: 0 }}>
-              <span className="title t-18">{s.label}</span>
-              <span className="t-12 muted">{s.complete ? 'semana completa' : 'semana em andamento'}</span>
-            </span>
-            <button type="button" className="icon-btn" aria-label="Próxima semana" onClick={() => go(1)} disabled={isLatest} style={{ opacity: isLatest ? 0.35 : 1 }}><Icon name="chevron" /></button>
-          </div>
+          <StepNav label={s.label} hint={s.complete ? 'Semana completa' : 'Semana em andamento'} prevLabel="Semana anterior" nextLabel="Próxima semana" onPrev={() => go(-1)} onNext={() => go(1)} atEnd={isLatest} />
 
-          {s.activeDays === 0 ? (
-            <div className="card empty">
-              <div className="broto-plate"><Broto size={96} expression="saudade" stage={brotoOf(me).stage} title="Broto com saudade, guardando o seu lugar" /></div>
-              <h2 className="title t-20">Nenhum registro nesta semana</h2>
-              <p className="secondary t-14" style={{ maxWidth: 300 }}>Sem problema. O Broto guarda o lugar, e a próxima semana pode render um belo story.</p>
-            </div>
+          {empty ? (
+            <Block tone="blue">
+              <h2 className="title t-22" style={{ fontWeight: 800 }}>Nenhum registro nesta semana</h2>
+              <p className="t-15">Sem problema, guardei seu lugar. A próxima pode render um belo story.</p>
+            </Block>
           ) : (
             <>
-              <div style={{ display: 'flex', justifyContent: 'center' }}>
-                {preview ? (
-                  <img src={preview} alt={`Card da semana: ${s.activeDays} de 7 dias ativos`} style={{ width: 'min(100%, 340px)', aspectRatio: '9 / 16', borderRadius: 28, boxShadow: '0 30px 60px -30px rgba(20,18,24,0.5)' }} />
-                ) : <Skeleton height={560} style={{ width: 'min(100%, 340px)', borderRadius: 28 }} />}
-              </div>
-              <button type="button" className="btn btn-primary lg block" onClick={share} disabled={!preview || busy}>
-                <Icon name="share" size={19} /> {busy === 'share' ? 'Abrindo…' : 'Compartilhar no Instagram'}
-              </button>
-              <p className="t-13 muted center" style={{ marginTop: -6 }}>Abre o compartilhar do celular. Escolha Instagram e depois Story.</p>
-              <div className="row gap-8">
-                <button type="button" className="btn btn-outline grow" onClick={() => download()} disabled={!preview}><Icon name="download" size={18} /> Baixar imagem</button>
-              </div>
-              <div className="card stack gap-12">
-                <span className="strong t-15">Publicar no {APP_NAME}</span>
-                <div className="row-group">
-                  <SelectRow label="Para quem" value={audience} onChange={setAudience} options={[['friends', 'Amigos'], ['public', 'Público']]} />
+              <StoryCard preview={preview} alt={`Card da semana: ${s.activeDays} de 7 dias ativos`} busy={busy} audience={audience} setAudience={setAudience} onShare={share} onPublish={publish} onDownload={() => download()} />
+              <p className="t-14 secondary center" style={{ padding: '0 12px' }}>Compartilhar abre o menu do celular. Escolha Instagram e depois Story.</p>
+              <section className="stack gap-8" aria-label="Detalhes da semana">
+                <div className="block-pair">
+                  <Block tone="sage" as="div" style={{ gap: 4 }}><span className="num t-40" style={{ lineHeight: 1 }}>{s.checkins}</span><span className="t-14 strong">{s.checkins === 1 ? 'registro' : 'registros'}</span></Block>
+                  <Block tone="mustard" as="div" style={{ gap: 4 }}><span className="num t-40" style={{ lineHeight: 1 }}>{s.activeDays}</span><span className="t-14 strong">{s.activeDays === 1 ? 'dia ativo' : 'dias ativos'}</span></Block>
                 </div>
-                <button type="button" className="btn btn-dark block" onClick={publish} disabled={!preview || busy}>{busy === 'post' ? 'Publicando…' : 'Publicar no feed'}</button>
-              </div>
-              <section className="card stack gap-8" aria-label="Detalhes da semana">
-                <span className="t-15"><strong>{s.checkins}</strong> {s.checkins === 1 ? 'registro' : 'registros'} em <strong>{s.activeDays}</strong> {s.activeDays === 1 ? 'dia' : 'dias'}</span>
-                {s.topGoal && <span className="t-15">Mais presente: <strong>{s.topGoal.title}</strong> ({s.topGoal.days} {s.topGoal.days === 1 ? 'dia' : 'dias'})</span>}
-                {s.bestStreak > 1 && <span className="t-15">Maior sequência: <strong>{s.bestStreak} dias</strong>{s.bestStreakGoal ? ` em ${s.bestStreakGoal}` : ''}</span>}
-                {s.xp > 0 && <span className="t-15">XP ganho: <strong>+{s.xp}</strong></span>}
-                {s.achievements.length > 0 && <span className="t-15">Conquistas: <strong>{s.achievements.join(', ')}</strong></span>}
+                {(s.topGoal || s.bestStreak > 1 || s.xp > 0 || s.achievements.length > 0) && (
+                  <div className="list-card">
+                    {s.topGoal && <DetailRow tone="teal" icon="target" label="Mais presente" value={`${s.topGoal.title}, ${s.topGoal.days} ${s.topGoal.days === 1 ? 'dia' : 'dias'}`} />}
+                    {s.bestStreak > 1 && <DetailRow tone="mustard" icon="flame" label="Maior sequência" value={`${s.bestStreak} dias${s.bestStreakGoal ? ` em ${s.bestStreakGoal}` : ''}`} />}
+                    {s.xp > 0 && <DetailRow tone="sage" icon="spark" label="XP ganho" value={`+${s.xp}`} />}
+                    {s.achievements.length > 0 && <DetailRow tone="clay" icon="medal" label="Conquistas" value={s.achievements.join(', ')} />}
+                  </div>
+                )}
               </section>
             </>
           )}
         </>
       )}
-    </div>
+    </GardenScreen>
   );
 }

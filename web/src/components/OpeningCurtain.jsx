@@ -1,10 +1,9 @@
-// Abertura do app: a tela coral com o Broto "escorre" para cima e revela o app por baixo.
+// Abertura do app: a tela da cor do céu com o Broto "escorre" para cima e revela o app por baixo.
 // Aparece só uma vez por carregamento. Sem animação (reduzir movimento ou "Animações do Broto"
 // desligado), apenas some com um fade curto. Com erro de conexão, sai e deixa o Splash mostrar o aviso.
 import { useEffect, useState } from 'react';
-import { BrotoHero } from './Broto.jsx';
+import { BrotoPose } from './Broto.jsx';
 import { useMascotMotion, useSession } from '../lib/session.jsx';
-import { useStatusBar } from '../lib/statusBar.js';
 
 const MIN_VISIBLE = 450; // tempo mínimo para o Broto aparecer antes de escorrer
 const LEAVE_MS = 950;
@@ -21,7 +20,6 @@ export default function OpeningCurtain() {
   const motion = useMascotMotion();
   const [phase, setPhase] = useState('cover'); // cover → leaving | fade → gone
   const [mountedAt] = useState(() => Date.now());
-  useStatusBar(phase === 'gone' ? null : '#FF5B2E');
 
   useEffect(() => {
     if (phase !== 'cover') return undefined;
@@ -43,9 +41,7 @@ export default function OpeningCurtain() {
     <div className={`curtain ${phase}`} aria-hidden="true">
       <div className="curtain-panel">
         <div className="curtain-mascot">
-          <div style={{ width: 150, height: 150, borderRadius: '28%', overflow: 'hidden' }}>
-            <BrotoHero variant="repouso" priority style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          </div>
+          <BrotoPose pose="still" height={200} priority />
         </div>
         <div className="curtain-drips">
           {DRIPS.map((d) => (

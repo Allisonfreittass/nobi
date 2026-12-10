@@ -25,32 +25,35 @@ Direção visual: **Playful Premium**. Divertido e expressivo, nunca infantil. A
 
 ## 3. Nome e marca
 
-- **Nome:** Nobi (do japonês 伸び, crescer/progredir). Wordmark: `Nobi.` com o ponto na cor Brasa.
+- **Nome:** Nobi (do japonês 伸び, crescer/progredir). Wordmark: `Nobi.` com ponto final.
 - **Frase de marca:** "Evoluir fica melhor quando é junto."
 - **Mascote:** Broto. O nome do mascote é independente do nome do app.
 - **Registro:** INPI sem colisão exata para "NOBI" (busca em 06/11/2026). Atenção: pedido "NOBIU" na classe 42. Pedir nas classes 9, 41, 42 e 45. Nos EUA há "NOBI" registrado (NOBI NV) nas classes 9/42/45 → nome na loja deve ser composto, ex.: **"Nobi: evolua junto"**.
 - **Código:** o nome do app fica em constante/config (`APP_NAME`), nunca espalhado em strings.
 
-## 4. Cores (ver `design/tokens.json`)
+## 4. Cores e visual: "Jardim em blocos"
 
-| Token | Hex | Papel |
+Direção aprovada pelo fundador em 10/12/2026, depois de desenhar as 53 telas no Figma (dia e noite). Substitui o visual coral. Valores em `web/src/styles/tokens.css`; peças em `web/src/components/Garden.jsx` e `web/src/styles/garden.css`.
+
+**A tela:** céu no topo (azul de dia, noite com estrelas no escuro), duas colinas que descem até virar o fundo, o título grande, o Broto em pé sobre o primeiro bloco e o conteúdo em blocos de cor e cartões arredondados. A barra do relógio tem sempre a cor do céu.
+
+| Tom | Hex | Onde |
 |---|---|---|
-| `brasa` | `#FF5B2E` | Marca, ação principal, botão "+" |
-| `orbita` | `#6C4DFF` | Desafios (cards, cabeçalhos, ranking) |
-| `tinta` | `#141218` | Texto, botões escuros |
-| `creme` | `#FFF1E4` | Pílulas suaves, fundos de destaque |
-| `folha` | `#7FB86A` | **Só do mascote** (broto, sobrancelhas, capa). Nunca em botão, texto ou estado de UI |
-| `papel` | `#F7F5F0` | Fundo do app |
-| `dourado` | `#FFB224` | **Exclusivo da sequência** (broto dourado, anel de amigo em sequência) |
+| `mustard` mostarda | `#E9B949` | Leitura, destaque principal |
+| `blue` azul | `#93B9D1` | Hábito, números da semana |
+| `sage` sálvia | `#C6D5A0` | Treino |
+| `teal` verde-água | `#8FBFAE` | Objetivo, estudo |
+| `clay` terracota | `#DE8F5A` | O que ficou para trás, ofensiva |
+| `sand` areia | `#D8CBB0` | Projeto |
 
-**Cores de categoria** (só para identificar tipo de objetivo, sempre com rótulo): Treino `brasa`, Leitura `orbita`, Estudo `#2E9C6A`, Hábito `#3B82C4`, Objetivo `#E0457B`, Projeto `tinta`.
+- Texto sobre bloco é sempre `tinta` (`#141218`), de dia e de noite. Nunca branco. Contraste mínimo 4,5:1.
+- Botão principal: `--nobi-solid` (preto de dia, branco à noite). Não existe botão colorido.
+- O código de cor gravado na meta (`#FF5B2E`, `#6C4DFF`…) é contrato com o banco. Na tela, use `goalTone()` e `goalBar()` de `lib/format.js`; nunca pinte com o código.
+- `brasa`, `orbita` e `creme` seguem só na Landing, até ela ganhar o desenho novo.
 
-**Regras de contraste (medido, WCAG):**
-- Nunca texto branco sobre `brasa` (3,1:1). Use `tinta` (6:1).
-- Texto pequeno sobre `orbita` é branco (5,1:1), nunca lilás.
-- Texto secundário: `#6B6872` ou `#4A4752` sobre fundos claros (≥ 5:1).
-- `brasa` e `orbita` têm luminosidade parecida: nunca diferenciar dados só por essas duas cores.
-- Dourado sobre coral precisa de contorno `tinta` (o broto dourado já tem).
+**Plantas:** cada meta tem uma. Broto (começou) → muda (no caminho) → árvore com fruto (feito). Nunca flor.
+
+**Para todos os públicos:** cores terrosas e a personalidade do Broto, sem rosa, lilás ou margarida. O Broto fala em primeira pessoa, pouco e com humor seco ("Faltam 2. Tô de olho."), sem cobrar quem sumiu. Em formulário, erro, denúncia, moderação e termos o texto é neutro.
 
 ## 5. Tipografia
 
@@ -60,25 +63,18 @@ Direção visual: **Playful Premium**. Divertido e expressivo, nunca infantil. A
 
 ## 6. Mascote Broto — sistema completo
 
-**Arte oficial (nov/2026):** personagem ilustrado — cabeça redonda branca, broto verde de duas folhas, sobrancelhas verdes, bochechas rosadas, corpo pequeno, capa e lenço verdes, contorno escuro grosso. A base foi gerada por IA (ChatGPT) e editada; para ter direito autoral próprio, vale encomendar a versão final a um ilustrador quando o app crescer. Registrar como **marca figurativa no INPI**.
+**Arte oficial (dez/2026):** urso branco e felpudo com capacete de musgo, folhas e gavinhas, feito no Muse. É um personagem só, em todas as telas. O Broto antigo (bolinha com duas folhas), o kit de 40 artes e as artes de `rebrand/` não entram mais em tela nenhuma.
 
-Arquivos:
-- `design/broto/kit/broto-<expressão>-<estágio>[-dourado].webp` — 40 artes 768×768 com fundo transparente.
-- `design/icon/nobi-icon-<tamanho>.png` — ícone (só a cabeça, fundo `brasa`) em 1024, 512, 192, 180, 167, 152, 120, 64, 48, 40, 32 e 24 px.
-- `design/broto/Broto.jsx` — componente. Copie `kit/` para `web/public/broto/` e `icon/` para `web/public/icon/`.
-- Os antigos `icon-*.svg` e `broto-estados.png` ficam só como histórico.
+- Poses de corpo inteiro e sem fundo: `web/public/broto/poses/` (`still`, `wave`, `happy`, `laugh`, `read`, `sad`, `sleep`; `-sm` é a versão menor). Componente: `<BrotoPose pose height />`, ou a prop `pose` de `<GardenScreen>`.
+- Sempre inteiro, em pé sobre um bloco. Nunca em close, disco ou moldura, nunca com texto por cima.
+- O rosto só aparece no ícone do app (`<BrotoHead />`) e no avatar (`<BrotoFace />`).
+- Movimento: respiração calma por CSS (`.broto-calm`), desligada por `prefers-reduced-motion` e por "Animações do Broto". Os clipes de vídeo têm fundo coral e ficam só na Landing.
 
-**Regras de uso:**
-- **Dentro do app:** sempre de **corpo inteiro**, via `<Broto />`. Nunca recortar, esticar, recolorir ou girar a arte.
-- **Ícone e logo:** **só a cabeça**, fundo coral (`<BrotoHead />` ou os PNGs).
-- Funciona sobre `papel`, branco e `creme`. Sobre `brasa`, `orbita` ou `tinta`, colocar dentro de um círculo/cartão claro.
-- Tamanho mínimo do corpo inteiro: 64 px. Abaixo disso, use a cabeça.
+**Nível e sequência (calculados pelo servidor):**
+- **Nível (nunca regride):** `broto` (1–9) → `muda` (10–24) → `botao` (25–49) → `flor` (50+). No urso, o nível vai aparecer no capacete. Falta arte: hoje todos os níveis usam a mesma.
+- **Sequência:** com 7 dias ou mais, brilho dourado em volta do Broto (`golden`).
 
-**Duas regras independentes:**
-- **Forma = nível (permanente, nunca regride):** `broto` (nível 1–9, 2 folhas) → `muda` (10–24, terceira folha) → `botao` (25–49, botão coral) → `flor` (50+, flor coral com miolo dourado).
-- **Cor = sequência (muda dia a dia):** folhas verdes por padrão; **douradas com brilho** quando a maior sequência ativa é ≥ 7 dias. Quando a sequência zera, volta ao verde com a expressão `saudade` ("que bom te ver") — sem tristeza, sem aviso vermelho.
-
-**Acessórios colecionáveis (nov/2026):** `design/broto/acessorios/<id>.svg` (cópia em `web/public/broto/acessorios/`). Cada um é uma camada SVG transparente 768×768 que fica **por cima** da arte, no mesmo traço (contorno `#211B16` de 6 px, cores chapadas da paleta) — a arte oficial não é alterada. Cabeça centrada em (383, 381), raios 180 × 150; olhos em y = 408; pescoço em y ≈ 515–560. Funciona em todas as formas e expressões. Uso: `<Broto accessory="faixa" … />`.
+**Acessórios colecionáveis:** a pessoa ganha e escolhe como antes, mas o urso ainda não os veste: falta arte. Os SVG de `web/public/broto/acessorios/` foram feitos para o personagem antigo e só aparecem sozinhos, no guarda-roupa.
 
 | Acessório | Como ganha |
 |---|---|
@@ -89,49 +85,19 @@ Arquivos:
 
 Ganhou, é seu para sempre; o Broto veste um por vez (Perfil → Acessórios do Broto). Os outros veem o acessório no seu perfil.
 
-**Expressões e onde usar:**
-| Expressão | Onde |
-|---|---|
-| `padrao` | Feed, perfil, telas vazias |
-| `comemorando` | Conquista, parabéns de novo hábito, fim de desafio |
-| `foco` | Sessão de foco, desafio em andamento (sobrancelhas levemente inclinadas = determinado, nunca bravo) |
-| `saudade` | Volta ao app depois de dias sem registrar, sequência zerada |
-| `descanso` | Dia de descanso programado (não quebra a sequência) |
-
-**Uso no código:**
-```jsx
-import Broto, { stageFromLevel, isGolden, preloadBroto } from './Broto';
-
-<Broto
-  expression="comemorando"
-  stage={stageFromLevel(user.level)}
-  golden={isGolden(user.maxActiveStreakDays)}
-  size={160}
-  title="Broto comemorando sua sequência"   // omita se for só decorativo
-  priority                                   // telas de pico (Conquista, Login)
-/>
-```
-Antes de abrir a tela de Conquista, chame `preloadBroto([{ expression: 'comemorando', stage, golden }])` para a arte aparecer sem atraso.
-
-**Rebrand (dez/2026) — herói consistente:** aprovado em protótipo clicável (7 dez 2026). Um só personagem, mesmo rosto em todas as telas — só muda pose/expressão. O rosto é o do Ícone 1 (abaixo).
-- Arquivos: `design/broto/rebrand/broto-saudando-v2.webp` (acenando), `broto-foco-v2.webp` (com livro, linguinha de fora), `broto-comemorando-v2.webp` (comemorando com confete dourado). Cópia em `web/public/broto/rebrand/`. Componente: `<BrotoHero variant="saudando | foco | comemorando" />`.
-- Onde usar: `saudando` — Entrar, abertura (Splash/cortina), herói do Feed (mobile), Landing; `foco` — sheet de Registrar; `comemorando` — Conquista.
-- Regras do herói: inteiro e visível, nunca num círculo pequeno, nunca com texto ou card por cima do rosto. A arte já tem fundo coral; o palco usa o mesmo coral da arte (`#FB5942`, classe `.hero-stage`) para emendar sem costura. Animação calma: respiração + piscada (`.broto-calm` / `.blink`), sem pulo infinito, sem brilho piscando; respeita `prefers-reduced-motion` e a opção "Animações do Broto".
-- O sistema do kit acima continua intacto para tudo que depende de evolução: card do Perfil, guarda-roupa de acessórios, seção de formas/expressões da Landing, telas vazias, banners de desafio, cena de "Começou!" e `saudade` (volta ao app / sem conexão). A forma dourada continua visível no Perfil e no guarda-roupa — na tela de Conquista a arte é a v2, então o texto não menciona mais o dourado.
-- **Ícone novo (Ícone 1):** rosto grande e felpudo do Broto em fundo coral, `design/icon/nobi-icon-<tamanho>.png` (mesmos 12 tamanhos) + `web/public/icon-maskable-512.png` (arte a 80% sobre `brasa`, zona segura do maskable). O cabeçalho e o menu usam só o ícone (`<Logo />` sem wordmark); o wordmark `Nobi.` segue como texto em momentos de marca (ex.: tela de Entrar).
-- Contenção (vale para o rebrand): confete só na Conquista; `dourado` segue exclusivo da sequência (o ícone de toast da Landing passou de `dourado` para `creme`); nunca texto branco sobre `brasa` (o selo de contagem do menu usa `tinta` sobre fundo claro, não `brasa`).
-
 ## 7. Navegação e telas
 
-Barra inferior (celular): **Feed · Comunidade · Metas · Perfil** numa pílula flutuante + **[+] Registrar** separado (coral). "Comunidade" substitui o antigo "Explorar". No PC: menu lateral com os mesmos itens + botão "Registrar" + widget "Sessão de foco".
+Barra inferior (celular): **Início · Pessoas · [+] · Metas · Perfil** numa pílula flutuante, com o "+" (Registrar) no meio. No PC: menu lateral com os mesmos itens, botão "Registrar" e widget "Sessão de foco".
+
+O desenho aprovado das telas está no Figma do projeto. Os arquivos da coluna abaixo são os mockups antigos: valem pelo conteúdo, não pelas cores.
 
 | Tela | Arquivo de referência | Conteúdo essencial |
 |---|---|---|
 | Login | `Login.dc.html` | Broto acenando, wordmark, Apple / Google / e-mail (usar botões oficiais das plataformas), criar conta, termos |
 | Feed (Home) | `Feed.dc.html` | Amigos com anel, card do desafio ativo, posts com métricas (min, páginas, km, variação vs. mês), reações "Boa!" e comentários |
 | Registrar | `Registrar.dc.html` | Folha: categoria, tempo (stepper ±5), nota, **Publicar no feed** (toggle) → se ligado, Amigos/Público |
-| Conquista | `Conquista.dc.html` | Tela cheia coral, Broto comemorando e dourado, "7 dias seguidos!", semana Seg–Dom, Compartilhar / Agora não |
-| Desafio | `Desafio.dc.html` | Cabeçalho violeta com temporada, progresso do desafio, checklist do dia com pontos, ranking semanal |
+| Conquista | `Conquista.dc.html` | Tela cheia no jardim, Broto em pé, "7 dias seguidos!", semana Seg–Dom, Compartilhar / Agora não |
+| Desafio | `Desafio.dc.html` | Cabeçalho com temporada, progresso do desafio, checklist do dia com pontos, ranking semanal |
 | Perfil | `Perfil.dc.html` | Editar/Configurações no topo, avatar com nível, selo de temporada, interesses, sequência/consistência/desafios, mapa do mês, conquistas |
 | Metas | `Objetivos.dc.html` | Seletor **Hoje · Semana · Mês · Concluídas** (ver seção 8.1) |
 | Criar objetivo | `NovoObjetivo.dc.html` | Nome, **Pessoal / Com amigos**, convidar amigos + Juntos/Disputa, tipo, dias, cor |
@@ -210,26 +176,22 @@ Os mockups em `design/telas/` desenham controles à mão (barra de abas, folhas,
 | Compartilhar | `navigator.share()` (abre a folha do celular); fallback copiar link |
 | Datas e horários (prazo, etapas, lembrete) | `<input type="date">` / `type="time"` |
 | Escolha de opção ("Para quem", tempo) | Linha de lista que abre `<select>` / seletor numérico nativo |
-| Switches | `<input type="checkbox" role="switch">` estilizado; **ligado = tinta**, não coral |
+| Switches | `<input type="checkbox" role="switch">` estilizado; **ligado = verde** (`#2F7D3B`) |
 | Texto | `rem` em tudo (tokens `--nobi-text-*`) → cresce com a fonte do sistema. Nunca px em font-size |
-| Barra de abas | Pílula **flutuante** destacada da borda, aba ativa marcada, "+" separado ao lado, `env(safe-area-inset-bottom)` |
+| Barra de abas | Pílula **flutuante** destacada da borda, aba ativa marcada, "+" no meio, `env(safe-area-inset-bottom)` |
 | Preferências do sistema | `prefers-reduced-motion`, `prefers-color-scheme`, foco visível no teclado |
 
 **Fica com a marca (aqui gastar identidade):** Broto, telas de celebração (Conquista, Parabéns novo hábito), títulos em Bricolage, cards de métricas do feed, tom do texto, microinterações de check-in, ícone.
-
-**Regra do coral:** **um coral por tela** — a ação principal (e o "+"). Switches, seleção, chips e abas usam tinta/neutros. As celebrações podem usar fundo coral inteiro.
 
 Se um dia virar React Native: usar tab bar, sheets, alerts, switches e haptics do sistema; o visual Nobi fica no conteúdo.
 
 ## 9. Componentes base
 
-- **Card:** fundo branco, raio 24, sombra `0 1px 0 #E9E5DC`, padding 16.
-- **Botão primário:** `brasa`, texto `tinta` 700, altura 56–58, raio 18–20, `inset 0 -4px 0 rgba(0,0,0,.12)`.
-- **Botão escuro:** `tinta`, texto branco, raio 16–22.
-- **Chip/filtro:** altura 44 (área de toque), raio 22; selecionado = `tinta` com texto branco.
-- **Toggle:** switch do sistema (`role="switch"`), 50 × 30, ligado = `tinta` (ver 8.3), bolinha branca.
-- **Controle segmentado:** trilho `papel`, opção ativa branca com sombra leve, altura 40.
-- **Pílula de sequência:** ícone de chama + número; ativa = fundo `creme`, texto `#B83A12`.
+- **Bloco (`<Block tone>`):** cor cheia, raio 32, padding 20, sem sombra. `tone="card"` é o neutro do tema.
+- **Lista (`.list-card`):** cartão branco único, raio 32, linhas sem divisória, símbolo redondo ou planta à esquerda.
+- **Botão:** pílula. Principal = `btn-dark`; secundário = `btn-soft`; terciário = `btn-ghost`.
+- **Chip/filtro:** altura 44, pílula; selecionado = preto (branco à noite).
+- **Toggle:** switch do sistema (`role="switch"`), ligado = verde.
 - **Áreas de toque:** mínimo **44 × 44 px** em tudo que é clicável.
 - Ícones: traço 2–2,4 px, cantos arredondados, sem emoji.
 

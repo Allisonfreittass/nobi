@@ -1,27 +1,29 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { BrotoHead } from '../components/Broto.jsx';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
-import { Avatar, BackButton, Chip, ErrorNote, Segmented, SelectRow } from '../components/ui.jsx';
+import { Block, Dot, GardenScreen, GroupTitle } from '../components/Garden.jsx';
+import { ColorPicker, DayPicker } from '../components/GoalActions.jsx';
+import { Avatar, Chip, ErrorNote, Segmented, SelectRow } from '../components/ui.jsx';
 import { useLoad, invalidateLoad } from '../lib/useLoad.js';
 import { api } from '../lib/api.js';
-import { CATEGORIES, CATEGORY_ORDER, GOAL_COLORS, WEEK, firstName } from '../lib/format.js';
+import { CATEGORIES, CATEGORY_ORDER, firstName, goalColor, goalTone } from '../lib/format.js';
 
 const TYPES = [
-  { id: 'daily', label: 'Hábito', desc: 'Sequência em dias. Ex.: meditar, ler.' },
-  { id: 'weekly', label: 'Meta semanal', desc: 'Sequência em semanas. Ex.: treinar 4x.' },
-  { id: 'count', label: 'Contagem', desc: 'Some ao longo do dia. Ex.: copos de água.' },
-  { id: 'project', label: 'Projeto', desc: 'Prazo e marcos. Ex.: lançar um app.' },
+  { id: 'daily', label: 'Hábito', icon: 'flame', desc: 'Todo dia ou nos dias que escolher' },
+  { id: 'weekly', label: 'Semanal', icon: 'calendar', desc: 'Algumas vezes por semana' },
+  { id: 'count', label: 'Contagem', icon: 'drop', desc: 'Vai somando ao longo do dia' },
+  { id: 'project', label: 'Projeto', icon: 'flag', desc: 'Com prazo e etapas' },
 ];
 const DURATIONS = [['0', 'Sem prazo'], ['7', '7 dias'], ['30', '30 dias'], ['84', 'Temporada']];
 const DEFAULT_COLOR = { treino: '#FF5B2E', leitura: '#6C4DFF', estudo: '#2E9C6A', habito: '#3B82C4', objetivo: '#E0457B', projeto: '#141218' };
 
-function NumberStep({ value, onChange, min = 1, max = 999, label }) {
+/** Número grande entre menos e mais. */
+function BigStep({ value, onChange, min = 1, max = 999, step = 1, label, unit = '' }) {
   return (
-    <div className="row gap-6" role="group" aria-label={label}>
-      <button type="button" className="icon-btn" aria-label="Menos" onClick={() => onChange(Math.max(min, value - 1))}><Icon name="minus" /></button>
-      <span className="num t-22" style={{ minWidth: 40, textAlign: 'center' }} aria-live="polite">{value}</span>
-      <button type="button" className="icon-btn" aria-label="Mais" onClick={() => onChange(Math.min(max, value + 1))}><Icon name="plus" /></button>
+    <div className="big-step" role="group" aria-label={label}>
+      <button type="button" className="icon-btn" aria-label={`Menos ${step}${unit && ` ${unit}`}`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - step))}><Icon name="minus" size={22} stroke={2.6} /></button>
+      <span className="num" aria-live="polite">{value}</span>
+      <button type="button" className="icon-btn" aria-label={`Mais ${step}${unit && ` ${unit}`}`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + step))}><Icon name="plus" size={22} stroke={2.6} /></button>
     </div>
   );
 }
@@ -34,7 +36,7 @@ function ChecklistEditor({ tasks, setTasks, showPoints }) {
   return (
     <div className="stack gap-12">
       {tasks.map((t, i) => (
-        <div key={i} className="stack gap-6" style={{ paddingBottom: i < tasks.length - 1 ? 12 : 0, borderBottom: i < tasks.length - 1 ? '1px solid var(--nobi-track)' : 'none' }}>
+        <div key={i} className="stack gap-6">
           <div className="row gap-8">
             <label className="grow"><span className="sr-only">Tarefa {i + 1}</span>
               <input className="input" value={t.label} maxLength={60} placeholder={['Ler 20 minutos', 'Treinar', 'Dormir antes das 23h'][i] || `Tarefa ${i + 1}`}
@@ -44,7 +46,7 @@ function ChecklistEditor({ tasks, setTasks, showPoints }) {
           </div>
           {showPoints && (
             <div className="row between" role="group" aria-label={`Pontos da tarefa ${i + 1}`}>
-              <span className="t-13 secondary">Vale no ranking</span>
+              <span className="t-14 muted">Vale no ranking</span>
               <div className="row gap-4">
                 <button type="button" className="icon-btn plain" aria-label="Menos pontos" disabled={t.pts <= 5} onClick={() => set(i, { pts: Math.max(5, t.pts - 5) })}><Icon name="minus" size={16} /></button>
                 <span className="num t-15" style={{ minWidth: 52, textAlign: 'center' }} aria-live="polite">{t.pts} pts</span>
@@ -55,25 +57,21 @@ function ChecklistEditor({ tasks, setTasks, showPoints }) {
         </div>
       ))}
       {tasks.length < 8 && (
-        <button type="button" className="btn btn-soft sm" onClick={add}><Icon name="plus" size={16} /> {tasks.length ? 'Adicionar tarefa' : 'Criar checklist'}</button>
+        <button type="button" className="btn btn-soft" onClick={add}><Icon name="plus" size={16} /> {tasks.length ? 'Adicionar tarefa' : 'Criar checklist'}</button>
       )}
     </div>
   );
 }
 
-function Section({ title, children, hint }) {
-  return (
-    <section className="stack gap-10">
-      <h2 className="t-15 strong">{title}</h2>
-      {children}
-      {hint && <p className="t-13 muted">{hint}</p>}
-    </section>
-  );
-}
-
 export default function NewGoal() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [params] = useSearchParams();
+  // Dois passos na mesma tela. O segundo ganha uma entrada no histórico, para o voltar do celular
+  // cair no primeiro sem perder o que foi preenchido. Recarregou a página: recomeça do primeiro.
+  const [started, setStarted] = useState(false);
+  const step = started && location.state?.newGoalStep === 2 ? 2 : 1;
+  useEffect(() => { window.scrollTo(0, 0); }, [step]);
   const { data: home } = useLoad('/home');
   const friends = home?.ring || [];
   const startCat = CATEGORIES[params.get('categoria')] ? params.get('categoria') : 'habito';
@@ -142,8 +140,20 @@ export default function NewGoal() {
 
   const checklistOk = !usesChecklist || tasksFilled.length >= 2;
   const cta = club ? 'Criar desafio do clube'
-    : withFriends ? (picked.length ? `Criar e convidar ${picked.length}` : 'Escolha pelo menos 1 amigo') : 'Criar objetivo';
+    : withFriends ? (picked.length ? `Criar e convidar ${picked.length}` : 'Escolha pelo menos 1 amigo') : 'Plantar meta';
   const canSubmit = title.trim() && days.length && (!withFriends || club || picked.length) && checklistOk;
+
+  const close = () => (window.history.length > 1 ? window.history.back() : navigate('/metas'));
+  function next() {
+    if (!title.trim()) return;
+    setStarted(true);
+    navigate(`${location.pathname}${location.search}`, { state: { ...location.state, newGoalStep: 2 } });
+  }
+  /** Sai do formulário sem deixar o passo 1 vazio no histórico. */
+  function finish(to, state) {
+    window.addEventListener('popstate', () => navigate(to, { replace: true, state }), { once: true });
+    window.history.back();
+  }
 
   async function submit() {
     setBusy(true);
@@ -165,70 +175,198 @@ export default function NewGoal() {
       };
       const g = await api('/goals', { method: 'POST', body });
       invalidateLoad('/goals', '/home');
-      if (g.shared) navigate(g.shared.endsAt ? `/desafios/${g.id}` : '/metas', { replace: true });
-      else navigate(`/comecou/${g.id}`, { replace: true, state: { goal: g } }); // tela "Começou!"
+      if (g.shared) finish(g.shared.endsAt ? `/desafios/${g.id}` : '/metas');
+      else finish(`/comecou/${g.id}`, { goal: g }); // tela "Plantada."
     } catch (e) {
       setError(e);
       setBusy(false);
     }
   }
 
-  const cardBtn = (on) => ({
-    minHeight: 84, borderRadius: 18, border: 'none', padding: '12px 14px', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, textAlign: 'left',
-    background: 'var(--nobi-card)', boxShadow: on ? 'inset 0 0 0 2.5px var(--nobi-text)' : 'inset 0 0 0 1px var(--nobi-border)', transition: 'box-shadow var(--nobi-dur-fast)',
-  });
+  const tone = goalTone(color);
+  const restsWeekend = !days.includes(6) && !days.includes(0);
+
+  if (step === 1) {
+    return (
+      <GardenScreen
+        key="passo-1"
+        title={club ? 'Desafio do clube' : 'O que vai ser?'}
+        eyebrow="1 de 2"
+        onClose={close}
+        nav={false}
+        pose="wave"
+        poseSize={130}
+        foot={<button type="button" className="btn btn-dark tall-btn" disabled={!title.trim()} onClick={next}>Continuar</button>}
+      >
+        {club && <p className="area-hint">Para os membros de <strong>{club.name}</strong>. Quem é do clube entra pela aba Desafios, sem precisar de convite.</p>}
+        {params.get('primeiro') && <p className="area-hint">Que bom ter você aqui. Comece com uma meta: cada uma tem a sua própria sequência.</p>}
+
+        <Block tone={tone} style={{ gap: 6 }}>
+          <label className="title-field">
+            {club ? 'Nome do desafio' : 'Nome da meta'}
+            <input value={title} maxLength={80} placeholder="Ex.: Ler antes de dormir" autoFocus enterKeyHint="next"
+              onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); next(); } }} />
+          </label>
+          <span className="t-14" style={{ fontWeight: 500 }}>Escreva do seu jeito.</span>
+        </Block>
+
+        <section className="stack gap-8" aria-label="Como ela funciona">
+          <GroupTitle>Como {club ? 'ele' : 'ela'} funciona</GroupTitle>
+          <div className="type-grid" role="group" aria-label="Tipo">
+            {TYPES.map((t) => (
+              <button key={t.id} type="button" className="type-card" aria-pressed={kind === t.id} onClick={() => pickKind(t.id)}>
+                <Icon name={t.icon} size={24} stroke={2.2} />
+                <span className="title t-20" style={{ fontWeight: 800 }}>{t.label}</span>
+                <span className="t-14 type-desc">{t.desc}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="stack gap-8" aria-label="Categoria">
+          <GroupTitle>Categoria</GroupTitle>
+          <div className="row gap-8 wrap" role="group" aria-label="Categoria">
+            {CATEGORY_ORDER.map((c) => (
+              <Chip key={c} on={category === c} onClick={() => pickCategory(c)}>
+                <span className="tone-dot" style={{ background: goalColor(CATEGORIES[c].color) }} aria-hidden="true" />{CATEGORIES[c].label}
+              </Chip>
+            ))}
+          </div>
+        </section>
+
+        <section className="stack gap-8" aria-label="Cor do bloco">
+          <GroupTitle>Cor do bloco</GroupTitle>
+          <div style={{ padding: '4px 12px' }}><ColorPicker value={color} onChange={setColor} /></div>
+        </section>
+      </GardenScreen>
+    );
+  }
 
   return (
-    <div className="screen no-nav">
-      <header className="screen-head">
-        <BackButton />
-        <h1 className="title t-20">{club ? 'Desafio do clube' : 'Novo objetivo'}</h1>
-        <span style={{ width: 44 }} />
-      </header>
-      {club && <p className="t-15 secondary">Para os membros de <strong>{club.name}</strong>. Quem é do clube entra pela aba Desafios, sem precisar de convite.</p>}
-      {params.get('primeiro') && (
-        <p className="t-15 secondary">Bem-vindo! Comece com um objetivo. Cada um tem a sua própria sequência.</p>
+    <GardenScreen
+      key="passo-2"
+      title={title.trim()}
+      titleSize={title.trim().length > 20 ? 'sm' : 'md'}
+      eyebrow="2 de 2"
+      back={() => window.history.back()}
+      nav={false}
+      pose="read"
+      poseSize={150}
+      foot={(
+        <>
+          <ErrorNote error={error} />
+          <button type="button" className="btn btn-dark tall-btn" disabled={!canSubmit || busy} onClick={submit}>{busy ? 'Criando…' : cta}</button>
+        </>
+      )}
+    >
+      {kind === 'daily' && !usesChecklist && (
+        <Block tone={tone} aria-label="Quanto por dia" style={{ gap: 14 }}>
+          <h2 className="t-16 strong">Quanto por dia</h2>
+          {minutes > 0 && <BigStep value={minutes} onChange={setMinutes} min={5} max={995} step={5} unit="minutos" label="Minutos por dia" />}
+          <div className="row gap-8" role="group" aria-label="Como contar">
+            <Chip on={minutes === 0} onClick={() => setMinutes(0)}>só marcar</Chip>
+            <Chip on={minutes > 0} onClick={() => setMinutes((m) => m || 20)}>minutos</Chip>
+          </div>
+          <p className="t-14">{minutes ? `Conta quando somar ${minutes} min no dia.` : 'Um toque por dia e pronto.'}</p>
+        </Block>
+      )}
+      {(kind === 'weekly' || kind === 'count') && (
+        <Block tone={tone} aria-label={kind === 'weekly' ? 'Quantas vezes por semana' : 'Quanto por dia'} style={{ gap: 14 }}>
+          <h2 className="t-16 strong">{kind === 'weekly' ? 'Quantas vezes por semana' : 'Quanto por dia'}</h2>
+          <BigStep value={amount} onChange={setAmount} max={kind === 'weekly' ? 14 : 999} label="Quantidade" />
+          <label className="field">
+            Unidade
+            <input className="input" value={unit} maxLength={20} onChange={(e) => setUnit(e.target.value)} placeholder={kind === 'weekly' ? 'treinos' : 'copos'} />
+          </label>
+        </Block>
+      )}
+      {kind === 'project' && (
+        <Block tone="card" className="on-card" aria-label="Etapas do projeto">
+          <h2 className="t-16 strong">Etapas do projeto</h2>
+          {steps.map((t, i) => (
+            <div key={i} className="row gap-6">
+              <label className="grow"><span className="sr-only">Etapa {i + 1}</span>
+                <input className="input" value={t.title} maxLength={120} placeholder={`Etapa ${i + 1}`} onChange={(e) => setSteps((l) => l.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
+              </label>
+              <button type="button" className="chip" aria-pressed={t.isMilestone} onClick={() => setSteps((l) => l.map((x, j) => (j === i ? { ...x, isMilestone: !x.isMilestone } : x)))}><Icon name="flag" size={14} />Marco</button>
+              {steps.length > 1 && <button type="button" className="icon-btn plain" aria-label={`Remover etapa ${i + 1}`} onClick={() => setSteps((l) => l.filter((_, j) => j !== i))}><Icon name="close" /></button>}
+            </div>
+          ))}
+          <button type="button" className="btn btn-soft" onClick={() => setSteps((l) => [...l, { title: '', isMilestone: false }])}><Icon name="plus" size={18} /> Adicionar etapa</button>
+          <p className="t-14 muted">Dá para adicionar subetapas, datas e reordenar depois, no projeto.</p>
+        </Block>
       )}
 
-      <label className="field">
-        <span className="title t-22">{club ? 'Nome do desafio' : 'O que você quer construir?'}</span>
-        <input className="input" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Ler 20 min por dia" autoFocus />
-      </label>
+      {kind !== 'project' && (
+        <Block tone="card" aria-label="Dias">
+          <h2 className="t-16 strong">{kind === 'weekly' ? 'Em quais dias você pretende fazer' : 'Em quais dias'}</h2>
+          <DayPicker value={days} onToggle={flip} />
+          {days.length === 0 ? <p className="t-14 muted" role="status">Escolha pelo menos um dia.</p>
+            : kind !== 'weekly' && days.length < 7 && (
+              <p className="t-14 muted">{restsWeekend ? 'Fim de semana livre não quebra a sequência. Eu também durmo.' : 'Dia livre não quebra a sequência.'}</p>
+            )}
+        </Block>
+      )}
 
-      <Section title={club ? 'Como funciona' : 'Com quem'}>
-        {!club && <Segmented label="Com quem" options={[['pessoal', 'Pessoal'], ['amigos', 'Com amigos']]} value={mode} onChange={setMode} className="bg-segment" />}
+      <div className="list-card">
+        {kind !== 'project' && !withFriends && (
+          <label className="list-row">
+            <Dot tone="blue" icon="timer" />
+            <span className="grow stack" style={{ gap: 1, minWidth: 0 }}>
+              <span className="t-16" style={{ fontWeight: 600 }}>Horário</span>
+              <span className="t-14 muted">Opcional</span>
+            </span>
+            <input type="time" className="inline-input" style={{ width: 'auto' }} value={scheduleTime} onChange={(e) => setScheduleTime(e.target.value)} aria-label="Horário" />
+          </label>
+        )}
+        <label className="list-row">
+          <Dot tone="teal" icon="flag" />
+          <span className="grow stack" style={{ gap: 1, minWidth: 0 }}>
+            <span className="t-16" style={{ fontWeight: 600 }}>Prazo</span>
+            <span className="t-14 muted">Opcional</span>
+          </span>
+          <input type="date" className="inline-input" style={{ width: 'auto' }} value={deadline} onChange={(e) => setDeadline(e.target.value)} aria-label="Prazo" />
+        </label>
+      </div>
+      <p className="area-hint">
+        {kind === 'project' ? 'Com prazo, o app mostra se você está no ritmo.'
+          : `${withFriends ? '' : 'Com horário, o hábito entra na linha do tempo da Rotina. '}O prazo é para metas com data, como “inglês até junho”.`}
+      </p>
+
+      <section className="stack gap-8" aria-label={club ? 'Como funciona' : 'Com quem'}>
+        <GroupTitle>{club ? 'Como funciona' : 'Com quem'}</GroupTitle>
+        {!club && <Segmented label="Com quem" options={[['pessoal', 'Só eu'], ['amigos', 'Com amigos']]} value={mode} onChange={setMode} />}
         {withFriends && (
-          <div className="card stack gap-14">
+          <Block tone="card" className="on-card" as="div" style={{ gap: 14 }}>
             {club ? null : friends.length === 0 ? (
-              <p className="t-14 secondary">Você ainda não tem amigos no app. Amigos são pessoas que seguem você e que você segue.</p>
+              <p className="t-15 muted">Você ainda não tem amigos no app. Amigos são pessoas que seguem você e que você segue.</p>
             ) : (
-              <ul className="chips" style={{ listStyle: 'none', margin: '0 -16px', padding: '0 16px', gap: 12 }} aria-label="Convidar amigos">
+              <ul className="chips friend-picks" aria-label="Convidar amigos">
                 {friends.map((f) => {
                   const on = picked.includes(f.id);
                   return (
                     <li key={f.id}>
-                      <button type="button" aria-pressed={on} onClick={() => setPicked((p) => (on ? p.filter((x) => x !== f.id) : [...p, f.id]))}
-                        className="stack center gap-6" style={{ border: 'none', background: 'none', width: 60, padding: 0 }}>
-                        <span style={{ position: 'relative', opacity: on ? 1 : 0.45, transition: 'opacity var(--nobi-dur-fast)' }}>
+                      <button type="button" aria-pressed={on} onClick={() => setPicked((p) => (on ? p.filter((x) => x !== f.id) : [...p, f.id]))}>
+                        <span className="friend-pic">
                           <Avatar user={f} size={48} />
-                          {on && <span style={{ position: 'absolute', right: -2, bottom: -2, width: 20, height: 20, borderRadius: 10, background: 'var(--nobi-tinta)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 0 2px var(--nobi-card)' }}><Icon name="check" size={13} stroke={3} /></span>}
+                          {on && <span className="friend-on"><Icon name="check" size={13} stroke={3} /></span>}
                         </span>
-                        <span className="t-12 secondary">{firstName(f.name)}</span>
+                        <span className="t-13 ellipsis">{firstName(f.name)}</span>
                       </button>
                     </li>
                   );
                 })}
               </ul>
             )}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }} role="group" aria-label="Estilo">
-              {[['together', 'Juntos', 'Ninguém compete. O grupo mantém uma sequência só.'], ['versus', 'Disputa', 'Ranking semanal de quem foi mais consistente.']].map(([id, label, desc]) => (
-                <button key={id} type="button" aria-pressed={style === id} onClick={() => setStyle(id)} style={{ ...cardBtn(style === id), minHeight: 76, background: 'var(--nobi-bg)' }}>
-                  <span className="strong t-15">{label}</span><span className="t-12 secondary">{desc}</span>
+            <div className="type-grid" role="group" aria-label="Estilo">
+              {[['together', 'Juntos', 'Ninguém compete. O grupo mantém uma sequência só.'], ['versus', 'Disputa', 'Ranking semanal de quem foi mais consistente.']].map(([key, label, desc]) => (
+                <button key={key} type="button" className="type-card" aria-pressed={style === key} onClick={() => setStyle(key)}>
+                  <span className="t-16 strong">{label}</span><span className="t-14 type-desc">{desc}</span>
                 </button>
               ))}
             </div>
             <div className="row-group">
-              <SelectRow label="Duração" hint={duration === '0' ? 'objetivo contínuo com amigos' : 'com prazo vira um desafio, com página própria'} value={duration} onChange={setDuration}
+              <SelectRow label="Duração" hint={duration === '0' ? 'meta contínua com amigos' : 'com prazo vira um desafio, com página própria'} value={duration} onChange={setDuration}
                 options={DURATIONS.filter(([v]) => !club || v !== '0').map(([v, t]) => [v, t === 'Temporada' ? 'Temporada (12 semanas)' : t])} />
             </div>
             {isChallenge && (
@@ -236,142 +374,40 @@ export default function NewGoal() {
                 <textarea className="textarea" rows={2} maxLength={280} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Ex.: 30 dias para criar o hábito de ler antes de dormir." />
               </label>
             )}
-          </div>
+          </Block>
         )}
-      </Section>
+      </section>
 
       {isChallenge && kind === 'daily' && (
-        <Section title="Checklist do dia (opcional)"
-          hint={checklist.length === 0
-            ? 'Sem checklist, cada um só marca o dia como feito. Com checklist, cada tarefa conta separado.'
-            : style === 'versus'
-              ? 'Cada tarefa feita no dia soma os pontos dela no ranking da semana. Mínimo de 2 tarefas.'
-              : 'Cada um marca as tarefas que fez no dia. Mínimo de 2 tarefas.'}>
-          <div className="card"><ChecklistEditor tasks={checklist} setTasks={setChecklist} showPoints={style === 'versus'} /></div>
-        </Section>
+        <section className="stack gap-8" aria-label="Checklist do dia">
+          <GroupTitle right="opcional">Checklist do dia</GroupTitle>
+          <Block tone="card" as="div"><ChecklistEditor tasks={checklist} setTasks={setChecklist} showPoints={style === 'versus'} /></Block>
+          <p className="area-hint">
+            {checklist.length === 0
+              ? 'Sem checklist, cada um só marca o dia como feito. Com checklist, cada tarefa conta separado.'
+              : style === 'versus'
+                ? 'Cada tarefa feita no dia soma os pontos dela no ranking da semana. Mínimo de 2 tarefas.'
+                : 'Cada um marca as tarefas que fez no dia. Mínimo de 2 tarefas.'}
+          </p>
+        </section>
       )}
 
-      <Section title="Tipo">
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }} role="group" aria-label="Tipo">
-          {TYPES.map((t) => (
-            <button key={t.id} type="button" aria-pressed={kind === t.id} onClick={() => pickKind(t.id)} style={cardBtn(kind === t.id)}>
-              <span className="strong t-15">{t.label}</span><span className="t-12 secondary">{t.desc}</span>
-            </button>
-          ))}
+      <div className="list-card">
+        <div className="list-row">
+          <Dot icon="sprout" />
+          <span className="grow stack" style={{ gap: 1, minWidth: 0 }}>
+            <span className="t-16" style={{ fontWeight: 600 }}>{withFriends ? 'Cada um registra no próprio app' : 'Sua sequência começa hoje'}</span>
+            <span className="t-14 muted">{hint}</span>
+          </span>
         </div>
-      </Section>
-
-      <Section title="Categoria">
-        <div className="chips" role="group" aria-label="Categoria">
-          {CATEGORY_ORDER.map((c) => (
-            <Chip key={c} on={category === c} onClick={() => pickCategory(c)}>
-              <span style={{ width: 10, height: 10, borderRadius: 4, background: CATEGORIES[c].color }} aria-hidden="true" />{CATEGORIES[c].label}
-            </Chip>
-          ))}
-        </div>
-      </Section>
-
-      {kind === 'daily' && !usesChecklist && (
-        <Section title="Meta por dia" hint={minutes ? `Conta quando somar ${minutes} min no dia.` : 'Só marcar como feito. Ou defina minutos.'}>
-          <div className="card row between"><span className="t-15 strong">{minutes ? `${minutes} min` : 'Só marcar'}</span>
-            <div className="row gap-6">
-              <button type="button" className="icon-btn" aria-label="Menos 5 minutos" onClick={() => setMinutes((m) => Math.max(0, m - 5))}><Icon name="minus" /></button>
-              <button type="button" className="icon-btn" aria-label="Mais 5 minutos" onClick={() => setMinutes((m) => m + 5)}><Icon name="plus" /></button>
-            </div>
-          </div>
-        </Section>
-      )}
-      {(kind === 'weekly' || kind === 'count') && (
-        <Section title={kind === 'weekly' ? 'Quantas vezes por semana' : 'Quanto por dia'}>
-          <div className="card row between gap-12">
-            <NumberStep value={amount} onChange={setAmount} max={kind === 'weekly' ? 14 : 999} label="Quantidade" />
-            <label className="grow">
-              <span className="sr-only">Unidade</span>
-              <input className="input" value={unit} maxLength={20} onChange={(e) => setUnit(e.target.value)} placeholder={kind === 'weekly' ? 'treinos' : 'copos'} />
-            </label>
-          </div>
-        </Section>
-      )}
-      {kind === 'project' && (
-        <Section title="Etapas do projeto" hint="Dá para adicionar subetapas, datas e reordenar depois, no projeto.">
-          <div className="card stack gap-10">
-            {steps.map((t, i) => (
-              <div key={i} className="row gap-8">
-                <label className="grow"><span className="sr-only">Etapa {i + 1}</span>
-                  <input className="input" value={t.title} maxLength={120} placeholder={`Etapa ${i + 1}`} onChange={(e) => setSteps((l) => l.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
-                </label>
-                <button type="button" className="chip sm" aria-pressed={t.isMilestone} onClick={() => setSteps((l) => l.map((x, j) => (j === i ? { ...x, isMilestone: !x.isMilestone } : x)))}><Icon name="flag" size={14} />Marco</button>
-                {steps.length > 1 && <button type="button" className="icon-btn plain" aria-label={`Remover etapa ${i + 1}`} onClick={() => setSteps((l) => l.filter((_, j) => j !== i))}><Icon name="close" /></button>}
-              </div>
-            ))}
-            <button type="button" className="btn btn-soft sm" onClick={() => setSteps((l) => [...l, { title: '', isMilestone: false }])}><Icon name="plus" size={16} /> Adicionar etapa</button>
-          </div>
-        </Section>
-      )}
-
-      <Section title={kind === 'project' ? 'Prazo' : 'Prazo (opcional)'} hint={kind === 'project' ? 'Com prazo, o app mostra se você está no ritmo.' : 'Para objetivos com data, como "inglês até junho".'}>
-        <div className="row-group card" style={{ padding: '0 16px' }}>
-          <label className="select-row">
-            <span className="grow t-15" style={{ fontWeight: 500 }}>Prazo</span>
-            <input type="date" className="inline-input" style={{ width: 'auto' }} value={deadline} onChange={(e) => setDeadline(e.target.value)} aria-label="Prazo" />
-          </label>
-        </div>
-      </Section>
-
-      {kind !== 'project' && !withFriends && (
-        <Section title="Horário (opcional)" hint="Com horário, o hábito entra na linha do tempo da Rotina.">
-          <div className="row-group card" style={{ padding: '0 16px' }}>
-            <label className="select-row">
-              <span className="grow t-15" style={{ fontWeight: 500 }}>Horário</span>
-              <input type="time" className="inline-input" style={{ width: 'auto' }} value={scheduleTime} onChange={(e) => setScheduleTime(e.target.value)} aria-label="Horário" />
-            </label>
-          </div>
-        </Section>
-      )}
-
-      {kind !== 'project' && (
-      <Section title={kind === 'weekly' ? 'Em quais dias você pretende fazer' : 'Dias que contam para a sequência'}>
-        <div className="row gap-6" role="group" aria-label="Dias da semana">
-          {WEEK.map((w) => {
-            const on = days.includes(w.d);
-            return (
-              <button key={w.d} type="button" aria-pressed={on} aria-label={w.full} onClick={() => flip(w.d)}
-                style={{ flex: 1, height: 44, borderRadius: 14, border: 'none', fontWeight: 700, fontSize: 'var(--nobi-text-base)', transition: 'background var(--nobi-dur-fast)', background: on ? color : 'var(--nobi-card)', color: on ? '#FFFFFF' : 'var(--nobi-text-secondary)', boxShadow: on ? 'none' : 'inset 0 0 0 1px var(--nobi-border)' }}>
-                {w.short}
-              </button>
-            );
-          })}
-        </div>
-      </Section>
-      )}
-
-      <Section title="Cor">
-        <div className="row gap-10 wrap" role="radiogroup" aria-label="Cor">
-          {GOAL_COLORS.map(([hex, name]) => (
-            <button key={hex} type="button" role="radio" aria-checked={color === hex} aria-label={name} onClick={() => setColor(hex)}
-              style={{ width: 44, height: 44, borderRadius: 16, border: 'none', background: hex, boxShadow: color === hex ? `0 0 0 3px var(--nobi-bg), 0 0 0 5px ${hex}` : 'none', transition: 'box-shadow var(--nobi-dur-fast)' }} />
-          ))}
-        </div>
-      </Section>
-
-      <div className="card row gap-12" style={{ alignItems: 'flex-start' }}>
-        <Icon name="lock" size={20} />
-        <div className="stack gap-4">
-          <span className="strong t-15">Você decide o que posta</span>
-          <span className="t-13 secondary">Nada vai pro feed sozinho. A cada registro ou marco batido, você escolhe se posta ou não.</span>
+        <div className="list-row">
+          <Dot icon="lock" />
+          <span className="grow stack" style={{ gap: 1, minWidth: 0 }}>
+            <span className="t-16" style={{ fontWeight: 600 }}>Você decide o que posta</span>
+            <span className="t-14 muted">Nada vai para o feed sozinho. A cada registro ou marco batido, você escolhe se posta ou não.</span>
+          </span>
         </div>
       </div>
-
-      <div className="card row gap-14">
-        <span style={{ flexShrink: 0 }}><BrotoHead size={48} /></span>
-        <div className="stack gap-4">
-          <span className="strong t-15">{withFriends ? 'Cada um registra no próprio app' : 'Sua sequência começa hoje'}</span>
-          <span className="t-13 secondary">{hint}</span>
-        </div>
-      </div>
-
-      <ErrorNote error={error} />
-      <button type="button" className="btn btn-primary lg block" disabled={!canSubmit || busy} onClick={submit}>{busy ? 'Criando…' : cta}</button>
-    </div>
+    </GardenScreen>
   );
 }

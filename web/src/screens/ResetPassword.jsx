@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Field, ErrorNote } from '../components/ui.jsx';
-import { Logo } from '../components/Logo.jsx';
+import { Block, GardenScreen } from '../components/Garden.jsx';
+import { PasswordInput } from './Login.jsx';
 import { api } from '../lib/api.js';
 import { useSession } from '../lib/session.jsx';
 
@@ -20,14 +21,16 @@ export default function ResetPassword() {
     } catch (err) { setError(err); }
   }
   return (
-    <form className="screen no-nav" onSubmit={submit} style={{ maxWidth: 440 }}>
-      <Logo />
-      <h1 className="title t-28">Nova senha</h1>
-      <Field label="Nova senha" hint="Pelo menos 8 caracteres.">
-        {(id) => <input id={id} className="input" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
-      </Field>
-      <ErrorNote error={error} />
-      <button type="submit" className="btn btn-primary block">Salvar e entrar</button>
-    </form>
+    <GardenScreen nav={false} className="account-screen" title={'Nova\nsenha'} back pose="happy" poseSize={150}>
+      <form className="stack gap-8" onSubmit={submit}>
+        <Block tone="card" as="div" className="account-fields">
+          <Field label="Nova senha" hint="Pelo menos 8 caracteres.">
+            {(id) => <PasswordInput id={id} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Crie uma senha" />}
+          </Field>
+          <ErrorNote error={error} />
+        </Block>
+        <button type="submit" className="btn btn-primary account-btn">Salvar e entrar</button>
+      </form>
+    </GardenScreen>
   );
 }

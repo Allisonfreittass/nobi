@@ -1,6 +1,7 @@
 // Configurações → Strava: conectar, escolher o objetivo de treino, sincronizar e desconectar.
 // Só aparece quando o servidor tem as chaves do Strava.
 import { useEffect, useRef, useState } from 'react';
+import { Block, GroupTitle } from './Garden.jsx';
 import { SelectRow } from './ui.jsx';
 import { api } from '../lib/api.js';
 import { useLoad, invalidateLoad } from '../lib/useLoad.js';
@@ -8,7 +9,7 @@ import { useToast } from '../lib/toast.jsx';
 import { useConfirm } from '../lib/confirm.jsx';
 import { useSession } from '../lib/session.jsx';
 
-const ORANGE = '#FC4C02'; // cor do Strava (diretrizes de marca)
+const STRAVA_ORANGE = '#FC4C02'; // exigido pelas diretrizes de marca do Strava
 
 export default function StravaSettings() {
   const toast = useToast();
@@ -40,25 +41,28 @@ export default function StravaSettings() {
   }
   return (
     <section className="stack gap-8" aria-label="Strava">
-      <h2 className="label-caps t-12 muted" style={{ padding: '0 4px' }}>Strava</h2>
+      <GroupTitle>Strava</GroupTitle>
       {!data.connected ? (
-        <div className="card stack gap-10">
-          <span className="t-14 secondary">Seus treinos do Strava entram sozinhos no seu objetivo de treino: minutos, km e a sequência do dia.</span>
-          <button type="button" className="btn block" style={{ background: ORANGE, color: '#FFFFFF' }} disabled={busy} onClick={connect}>Conectar com o Strava</button>
-        </div>
+        <Block tone="clay" as="div">
+          <h3 className="title t-20" style={{ fontWeight: 800 }}>Seus treinos do Strava entram sozinhos</h3>
+          <p className="t-14" style={{ fontWeight: 500 }}>Minutos, km e a sequência do dia vão para o seu objetivo de treino.</p>
+          <button type="button" className="btn" style={{ background: STRAVA_ORANGE, color: '#FFFFFF' }} disabled={busy} onClick={connect}>Conectar com o Strava</button>
+          <span className="t-13">Powered by Strava</span>
+        </Block>
       ) : (
-        <div className="card stack gap-10">
-          <span className="t-14">Conectado{data.name ? ` como ${data.name}` : ''}.{data.lastSyncAt ? ` Última sincronização: ${new Date(data.lastSyncAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.` : ''}</span>
+        <Block tone="clay" as="div">
+          <h3 className="title t-20" style={{ fontWeight: 800 }}>Treinos do Strava entram sozinhos</h3>
+          <p className="t-14" style={{ fontWeight: 500 }}>Conectado{data.name ? ` como ${data.name}` : ''}.{data.lastSyncAt ? ` Última sincronização: ${new Date(data.lastSyncAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.` : ''}</p>
           {options.length > 0
-            ? <div className="row-group"><SelectRow label="Objetivo que recebe os treinos" value={data.goalId || ''} onChange={pick} options={[...(data.goalId ? [] : [['', 'Escolha']]), ...options.map((g) => [g.id, g.title])]} /></div>
-            : <span className="t-13 muted">Crie um objetivo de Treino para receber as atividades.</span>}
+            ? <div className="block-inner pf-long" style={{ padding: '2px 16px' }}><SelectRow label="Objetivo que recebe os treinos" value={data.goalId || ''} onChange={pick} options={[...(data.goalId ? [] : [['', 'Escolha']]), ...options.map((g) => [g.id, g.title])]} /></div>
+            : <p className="t-14">Crie um objetivo de Treino para receber as atividades.</p>}
           <div className="row gap-8 wrap">
-            <button type="button" className="btn sm btn-dark" disabled={busy || !data.goalId} onClick={sync}>{busy ? 'Sincronizando…' : 'Sincronizar agora'}</button>
+            <button type="button" className="btn sm btn-dark" disabled={busy || !data.goalId} onClick={sync}>{busy ? 'Sincronizando…' : 'Sincronizar'}</button>
             <button type="button" className="btn sm btn-soft" onClick={disconnect}>Desconectar</button>
           </div>
-        </div>
+          <span className="t-13">Powered by Strava</span>
+        </Block>
       )}
-      <span className="t-12 muted">Powered by Strava</span>
     </section>
   );
 }

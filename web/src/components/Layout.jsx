@@ -6,32 +6,36 @@ import { api } from '../lib/api.js';
 import { useLoad } from '../lib/useLoad.js';
 
 const NAV = [
-  { to: '/', label: 'Feed', icon: 'home', end: true },
-  { to: '/comunidade', label: 'Comunidade', icon: 'users' },
+  { to: '/', label: 'Início', icon: 'home', end: true },
+  { to: '/comunidade', label: 'Pessoas', icon: 'users' },
   { to: '/metas', label: 'Metas', icon: 'target' },
   { to: '/perfil', label: 'Perfil', icon: 'user' },
 ];
 
-/** Barra de abas flutuante (DESIGN.md 8.3): pílula destacada da borda, aba ativa marcada, "+" separado. */
+/** Barra de abas flutuante (DESIGN.md 8.3): pílula destacada da borda, aba ativa marcada, "+" no meio. */
 function BottomNav() {
   const navigate = useNavigate();
   const location = useLocation();
+  const tab = (it) => (
+    <li key={it.to}>
+      <NavLink to={it.to} end={it.end} aria-label={it.label}
+        className={({ isActive }) => `tab ${!isActive && it.to === '/metas' && location.pathname.startsWith('/treinos') ? 'active' : ''}`}>
+        <Icon name={it.icon} size={23} />
+        <span className="tab-label">{it.label}</span>
+      </NavLink>
+    </li>
+  );
   return (
     <nav className="tabbar" aria-label="Principal">
       <ul className="tabbar-pill">
-        {NAV.map((it) => (
-          <li key={it.to}>
-            <NavLink to={it.to} end={it.end} aria-label={it.label}
-              className={({ isActive }) => `tab ${!isActive && it.to === '/metas' && location.pathname.startsWith('/treinos') ? 'active' : ''}`}>
-              <Icon name={it.icon} size={22} />
-              <span className="tab-label">{it.label}</span>
-            </NavLink>
-          </li>
-        ))}
+        {NAV.slice(0, 2).map(tab)}
+        <li>
+          <button type="button" className="tabbar-fab" aria-label="Registrar" onClick={() => navigate('/registrar', { state: { backgroundLocation: location } })}>
+            <Icon name="plus" size={26} stroke={2.6} />
+          </button>
+        </li>
+        {NAV.slice(2).map(tab)}
       </ul>
-      <button type="button" className="tabbar-fab" aria-label="Registrar" onClick={() => navigate('/registrar', { state: { backgroundLocation: location } })}>
-        <Icon name="plus" size={26} stroke={2.6} />
-      </button>
     </nav>
   );
 }
@@ -76,24 +80,24 @@ function FocusSession() {
   const goal = options.find((g) => g.id === goalId);
 
   return (
-    <section className="card stack gap-10" style={{ background: 'var(--nobi-tinta)', color: '#FFFFFF', marginTop: 'auto' }} aria-label="Sessão de foco">
+    <section className="card stack gap-10" style={{ background: 'var(--nobi-mustard)', color: 'var(--nobi-tinta)', marginTop: 'auto' }} aria-label="Sessão de foco">
       <span className="row gap-8 t-13 strong"><Icon name="timer" size={16} /> Sessão de foco</span>
       <span className="num t-40" aria-live="off" role="timer">{mm}:{ss}</span>
       {options.length > 0 ? (
-        <label className="stack gap-4 t-12" style={{ color: 'rgba(255,255,255,.75)' }}>
+        <label className="stack gap-4 t-12">
           conta no objetivo
           <select value={goalId} onChange={(e) => setGoalId(e.target.value)} disabled={running}
-            style={{ height: 44, borderRadius: 12, border: 'none', padding: '0 10px', background: 'rgba(255,255,255,.12)', color: '#FFFFFF', fontWeight: 600 }}>
+            style={{ height: 44, borderRadius: 12, border: 'none', padding: '0 10px', background: 'var(--nobi-mustard-light)', color: 'var(--nobi-tinta)', fontWeight: 600 }}>
             {options.map((g) => <option key={g.id} value={g.id} style={{ color: '#141218' }}>{g.title}</option>)}
           </select>
         </label>
-      ) : <span className="t-13" style={{ color: 'rgba(255,255,255,.75)' }}>Crie um objetivo para contar o foco.</span>}
+      ) : <span className="t-13">Crie um objetivo para contar o foco.</span>}
       <div className="row gap-8">
-        <button type="button" className="btn grow" style={{ height: 46, background: 'var(--nobi-creme)', color: 'var(--nobi-tinta)' }} onClick={toggle} disabled={!goal}>
+        <button type="button" className="btn grow" style={{ height: 46, background: 'var(--nobi-tinta)', color: '#FFFFFF' }} onClick={toggle} disabled={!goal}>
           <Icon name={running ? 'pause' : 'play'} size={18} /> {running ? 'Pausar' : left < FOCUS_SECONDS ? 'Continuar' : 'Começar'}
         </button>
         {left < FOCUS_SECONDS && !running && (
-          <button type="button" className="icon-btn on-color" aria-label="Zerar" onClick={() => setLeft(FOCUS_SECONDS)}><Icon name="close" /></button>
+          <button type="button" className="icon-btn" style={{ background: '#FFFFFF', color: 'var(--nobi-tinta)' }} aria-label="Zerar" onClick={() => setLeft(FOCUS_SECONDS)}><Icon name="close" /></button>
         )}
       </div>
     </section>
@@ -114,7 +118,7 @@ function Sidebar() {
         {links.map((l) => (
           <NavLink key={l.to} to={l.to} end={l.end} className="side-link"><Icon name={l.icon} size={21} />{l.label}</NavLink>
         ))}
-        <NavLink to="/notificacoes" className="side-link"><Icon name="bell" size={21} />Notificações</NavLink>
+        <NavLink to="/notificacoes" className="side-link"><Icon name="bell" size={21} />Avisos</NavLink>
         <NavLink to="/configuracoes" className="side-link"><Icon name="gear" size={21} />Configurações</NavLink>
       </nav>
       <FocusSession />

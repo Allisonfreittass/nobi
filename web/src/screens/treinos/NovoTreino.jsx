@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
-import { BackButton, Chip, ErrorNote, SelectRow, Skeleton } from '../../components/ui.jsx';
+import { Block, Dot, GardenScreen, GroupTitle } from '../../components/Garden.jsx';
+import { Chip, ErrorNote, Skeleton } from '../../components/ui.jsx';
 import { useLoad, invalidateLoad } from '../../lib/useLoad.js';
 import { api } from '../../lib/api.js';
-import { NumField } from './parts.jsx';
+import { NumField, PickRow } from './parts.jsx';
 
 const LENGTHS = [12, 24, 36, 48];
 const letter = (i) => String.fromCharCode(65 + i);
@@ -16,7 +17,7 @@ function ExerciseEditor({ ex, index, total, onChange, onRemove, onMove, canRemov
   return (
     <div className="exercise-edit stack gap-8">
       <div className="row between gap-8">
-        <span className="t-13 strong muted">Exercício {index + 1}</span>
+        <span className="t-14 strong muted">Exercício {index + 1}</span>
         <span className="row" style={{ gap: 0 }}>
           {total > 1 && <button type="button" className="icon-btn plain" aria-label="Subir exercício" disabled={index === 0} onClick={() => onMove(-1)}>↑</button>}
           {total > 1 && <button type="button" className="icon-btn plain" aria-label="Descer exercício" disabled={index === total - 1} onClick={() => onMove(1)}>↓</button>}
@@ -98,49 +99,53 @@ export default function NovoTreino() {
     }
   }
 
-  if (loadError) return <div className="screen no-nav"><BackButton /><ErrorNote error={loadError} /></div>;
-  if (!ready) return <div className="screen no-nav"><Skeleton height={60} /><Skeleton height={240} /></div>;
+  const leave = () => (window.history.length > 1 ? window.history.back() : navigate('/treinos'));
+  const top = { title: editing ? 'Editar treino' : 'Novo treino', onClose: leave, nav: false, plants: [['sprout', 44, 68]] };
+  if (loadError) return <GardenScreen {...top}><ErrorNote error={loadError} /></GardenScreen>;
+  if (!ready) return <GardenScreen {...top}><Skeleton height={110} /><Skeleton height={240} /></GardenScreen>;
+
+  const step = (d) => setTotal((t) => Math.max(1, Math.min(365, (Number(t) || 1) + d)));
 
   return (
-    <div className="screen no-nav">
-      <header className="screen-head">
-        <BackButton />
-        <h1 className="title t-20">{editing ? 'Editar treino' : 'Novo treino'}</h1>
-        <span style={{ width: 44 }} />
-      </header>
-
-      <section className="stack gap-10">
-        <label className="field">
-          Nome do treino
-          <input className="input" value={name} maxLength={60} placeholder="Ex.: Hipertrofia ABC" onChange={(e) => setName(e.target.value)} />
-        </label>
-      </section>
-
-      <section className="stack gap-10">
-        <h2 className="t-15 strong">Quantos treinos ele dura?</h2>
-        <div className="row gap-8 wrap">
-          {LENGTHS.map((n) => <Chip key={n} on={Number(total) === n} onClick={() => setTotal(n)}>{n} treinos</Chip>)}
-          <span className="num-inline">
-            <NumField label="Outro" value={total} min={1} max={365} onChange={(v) => setTotal(v === '' ? '' : Math.max(1, Math.min(365, v)))} />
-          </span>
-        </div>
-        <p className="t-13 muted">Conta treinos feitos, não dias no calendário: se faltar um dia, o programa espera por você.</p>
-      </section>
-
-      {linkable.length > 0 && (
-        <section className="card flush card-list">
-          <SelectRow label="Contar no objetivo" hint="Concluir o treino faz o check-in dele" value={goalId || ''}
-            options={[['', 'Nenhum'], ...linkable.map((g) => [g.id, g.title])]} onChange={setGoalId} />
-        </section>
+    <GardenScreen
+      {...top}
+      foot={(
+        <>
+          <ErrorNote error={error} />
+          <button type="button" className="btn btn-dark tall-btn" disabled={!canSubmit} onClick={submit}>
+            {busy ? 'Salvando…' : editing ? 'Salvar treino' : 'Criar treino'}
+          </button>
+        </>
       )}
+    >
+      <Block tone="sage" style={{ gap: 4 }}>
+        <label className="title-field">
+          Nome do treino
+          <input value={name} maxLength={60} placeholder="Ex.: Hipertrofia ABC" onChange={(e) => setName(e.target.value)} />
+        </label>
+      </Block>
 
-      <section className="stack gap-10" aria-label="Divisões">
-        <div className="section-head"><h2 className="t-15 strong">Divisões</h2><span className="t-13 muted">{days.length} de 7</span></div>
+      <Block tone="sage" aria-label="Duração do treino">
+        <h2 className="t-16 strong">Quantos treinos ele dura</h2>
+        <div className="big-step" role="group" aria-label="Quantos treinos">
+          <button type="button" className="icon-btn" aria-label="Menos um treino" disabled={Number(total) <= 1} onClick={() => step(-1)}><Icon name="minus" size={22} stroke={2.6} /></button>
+          <input type="number" inputMode="numeric" min={1} max={365} value={total} aria-label="Total de treinos"
+            onChange={(e) => setTotal(e.target.value === '' ? '' : Math.max(1, Math.min(365, Number(e.target.value))))} onFocus={(e) => e.target.select()} />
+          <button type="button" className="icon-btn" aria-label="Mais um treino" disabled={Number(total) >= 365} onClick={() => step(1)}><Icon name="plus" size={22} stroke={2.6} /></button>
+        </div>
+        <div className="four-chips" role="group" aria-label="Durações comuns">
+          {LENGTHS.map((n) => <Chip key={n} on={Number(total) === n} aria-label={`${n} treinos`} onClick={() => setTotal(n)}>{n}</Chip>)}
+        </div>
+        <p className="t-14" style={{ fontWeight: 500 }}>Conta treinos feitos, não dias. Faltou? Ele espera.</p>
+      </Block>
+
+      <section className="stack gap-8" aria-label="Divisões">
+        <GroupTitle right={`${days.length} de 7`}>Divisões</GroupTitle>
         <div className="chips day-chips" role="group" aria-label="Escolha a divisão para editar">
           {days.map((d, i) => (
             <button key={d.key || i} type="button" className="chip" aria-pressed={i === active} onClick={() => setActive(i)}>
               <span className="ellipsis">{d.name || `Treino ${letter(i)}`}</span>
-              <span className="t-12 muted">{d.exercises.filter((e) => e.name.trim()).length}</span>
+              <span className="t-13" aria-label={`${d.exercises.filter((e) => e.name.trim()).length} exercícios`}>{d.exercises.filter((e) => e.name.trim()).length}</span>
             </button>
           ))}
           {days.length < 7 && <button type="button" className="chip" onClick={addDay}><Icon name="plus" size={14} /> Divisão</button>}
@@ -149,11 +154,13 @@ export default function NovoTreino() {
           const i = Math.min(active, days.length - 1);
           const d = days[i];
           return (
-            <section className="card stack gap-12" aria-label={d.name}>
-              <div className="row gap-8">
-                <input className="inline-title grow" value={d.name} maxLength={40} aria-label="Nome da divisão"
-                  onChange={(e) => updateDay(i, { ...d, name: e.target.value })} />
-                {days.length > 1 && <button type="button" className="icon-btn plain" aria-label={`Remover ${d.name}`} onClick={() => removeDay(i)}><Icon name="trash" size={18} /></button>}
+            <Block tone="card" aria-label={d.name} style={{ gap: 14 }}>
+              <div className="row gap-8" style={{ alignItems: 'flex-end' }}>
+                <label className="field grow">
+                  Nome da divisão
+                  <input className="input" value={d.name} maxLength={40} placeholder="Ex.: Peito e tríceps" onChange={(e) => updateDay(i, { ...d, name: e.target.value })} />
+                </label>
+                {days.length > 1 && <button type="button" className="icon-btn plain" style={{ marginBottom: 4 }} aria-label={`Remover ${d.name}`} onClick={() => removeDay(i)}><Icon name="trash" size={18} /></button>}
               </div>
               {d.exercises.map((ex, j) => (
                 <ExerciseEditor key={ex.key || `${i}-${j}`} ex={ex} index={j} total={d.exercises.length} canRemove={d.exercises.length > 1}
@@ -162,19 +169,21 @@ export default function NovoTreino() {
                   onRemove={() => updateDay(i, { ...d, exercises: d.exercises.filter((_, k) => k !== j) })} />
               ))}
               {d.exercises.length < 20 && (
-                <button type="button" className="btn btn-soft sm" style={{ alignSelf: 'flex-start' }} onClick={() => updateDay(i, { ...d, exercises: [...d.exercises, blankExercise()] })}>
-                  <Icon name="plus" size={17} /> Exercício
+                <button type="button" className="btn btn-soft" onClick={() => updateDay(i, { ...d, exercises: [...d.exercises, blankExercise()] })}>
+                  <Icon name="plus" size={18} /> Adicionar exercício
                 </button>
               )}
-            </section>
+            </Block>
           );
         })()}
       </section>
 
-      <ErrorNote error={error} />
-      <button type="button" className="btn btn-primary lg block" disabled={!canSubmit} onClick={submit}>
-        {busy ? 'Salvando…' : editing ? 'Salvar treino' : 'Criar treino'}
-      </button>
-    </div>
+      {linkable.length > 0 && (
+        <div className="list-card">
+          <PickRow lead={<Dot tone="mustard" icon="target" />} label="Contar na meta" hint="O treino já registra nela" value={goalId || ''}
+            options={[['', 'Nenhuma'], ...linkable.map((g) => [g.id, g.title])]} onChange={setGoalId} />
+        </div>
+      )}
+    </GardenScreen>
   );
 }

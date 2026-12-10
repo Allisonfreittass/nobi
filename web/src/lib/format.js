@@ -8,12 +8,20 @@ export const CATEGORIES = {
 };
 export const CATEGORY_ORDER = ['treino', 'leitura', 'estudo', 'habito', 'projeto', 'objetivo'];
 
+// A cor gravada no objetivo continua sendo o código antigo (contrato com o servidor).
+// Na tela, cada código vira um dos tons do jardim: bloco de cor (.tone-*) e barra de progresso.
 export const GOAL_COLORS = [
-  ['#FF5B2E', 'Brasa'], ['#6C4DFF', 'Órbita'], ['#2E9C6A', 'Verde'], ['#3B82C4', 'Azul'], ['#E0457B', 'Rosa'], ['#141218', 'Tinta'],
+  ['#FF5B2E', 'Sálvia'], ['#6C4DFF', 'Mostarda'], ['#2E9C6A', 'Verde-água'], ['#3B82C4', 'Azul'], ['#E0457B', 'Terracota'], ['#141218', 'Areia'],
 ];
+const TONE = { '#FF5B2E': 'sage', '#6C4DFF': 'mustard', '#2E9C6A': 'teal', '#3B82C4': 'blue', '#E0457B': 'clay', '#141218': 'sand' };
+const BAR = { sage: '#7F9C55', mustard: '#B98A1A', teal: '#4E8C78', blue: '#4C87AB', clay: '#B8622B', sand: '#94815A' };
 
-/** Cor de objetivo para pintar na tela: 'Tinta' vira um cinza legível no tema escuro. */
-export const goalColor = (hex) => (hex === '#141218' ? 'var(--nobi-goal-ink)' : hex);
+/** Tom do objetivo: 'sage' | 'mustard' | 'teal' | 'blue' | 'clay' | 'sand'. Use em <Block tone> e <PlantTile tone>. */
+export const goalTone = (hex) => TONE[(hex || '').toUpperCase()] || 'mustard';
+/** Cor cheia do objetivo. O texto em cima dela é sempre tinta. */
+export const goalColor = (hex) => `var(--nobi-${goalTone(hex)})`;
+/** Cor da barra de progresso do objetivo sobre cartão do tema. */
+export const goalBar = (hex) => BAR[goalTone(hex)];
 
 export const KIND_LABEL = { daily: 'Hábito diário', weekly: 'Meta semanal', count: 'Contagem', project: 'Projeto' };
 

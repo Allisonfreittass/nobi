@@ -2,15 +2,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
-import Broto from '../components/Broto.jsx';
-import { Avatar, BackButton, ErrorNote, SelectRow, Skeleton } from '../components/ui.jsx';
+import { Block, GardenScreen, GroupTitle, PlantTile } from '../components/Garden.jsx';
+import { Avatar, ErrorNote, Skeleton } from '../components/ui.jsx';
+import { DetailRow, StepNav, StoryCard } from './Weekly.jsx';
 import { api } from '../lib/api.js';
 import { useLoad, afterPost } from '../lib/useLoad.js';
-import { brotoOf, useSession } from '../lib/session.jsx';
+import { useSession } from '../lib/session.jsx';
 import { useToast } from '../lib/toast.jsx';
 import { drawYearStory, canvasToBlob } from '../lib/storyCard.js';
 import { APP_NAME } from '../config.js';
-import { CATEGORIES, firstName } from '../lib/format.js';
+import { CATEGORIES, capitalize, firstName, goalTone } from '../lib/format.js';
 
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const fmt = (n) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
@@ -64,68 +65,70 @@ export default function Year() {
   }
   const go = (delta) => setParams({ ano: String(y.year + delta) }, { replace: true });
 
+  const empty = y?.activeDays === 0;
+  const totals = y && [y.km > 0 && `${fmt(y.km)} km`, y.pages > 0 && `${fmt(y.pages)} páginas`, y.minutes > 0 && `${fmt(Math.round(y.minutes / 6) / 10)} h de foco`].filter(Boolean).join(', ');
+
   return (
-    <div className="screen no-nav">
-      <header className="screen-head"><BackButton /><h1 className="title t-20">Seu ano no {APP_NAME}</h1><span style={{ width: 44 }} /></header>
+    <GardenScreen
+      title="Seu ano"
+      back
+      nav={false}
+      pose={empty ? 'sad' : undefined}
+      poseTitle="Broto esperando o seu ano começar"
+      actions={y && !empty ? <button type="button" className="icon-btn" aria-label="Compartilhar" onClick={share} disabled={!preview || busy}><Icon name="share" size={21} /></button> : undefined}
+    >
       <ErrorNote error={error} onRetry={reload} />
       {!y && !error && <Skeleton height={520} />}
       {y && (
         <>
-          <div className="row between">
-            <button type="button" className="icon-btn" aria-label="Ano anterior" onClick={() => go(-1)}><Icon name="back" /></button>
-            <span className="stack center" style={{ gap: 0 }}>
-              <span className="title t-22">{y.year}</span>
-              <span className="t-12 muted">{y.complete ? 'ano completo' : 'ano em andamento'}</span>
-            </span>
-            <button type="button" className="icon-btn" aria-label="Próximo ano" onClick={() => go(1)} disabled={y.year >= thisYear} style={{ opacity: y.year >= thisYear ? 0.35 : 1 }}><Icon name="chevron" /></button>
-          </div>
-          {y.activeDays === 0 ? (
-            <div className="card empty">
-              <div className="broto-plate"><Broto size={96} expression="saudade" {...brotoOf(me)} title="Broto esperando o seu ano começar" /></div>
-              <h2 className="title t-20">Nenhum registro em {y.year}</h2>
-              <p className="secondary t-14" style={{ maxWidth: 300 }}>Todo ano começa com um dia. O próximo registro já conta.</p>
-            </div>
+          <StepNav label={y.year} hint={y.complete ? 'Ano completo' : 'Ano em andamento'} prevLabel="Ano anterior" nextLabel="Próximo ano" onPrev={() => go(-1)} onNext={() => go(1)} atEnd={y.year >= thisYear} />
+          {empty ? (
+            <Block tone="mustard">
+              <h2 className="title t-22" style={{ fontWeight: 800 }}>Nenhum registro em {y.year}</h2>
+              <p className="t-15">Todo ano começa com um dia. O próximo registro já conta.</p>
+            </Block>
           ) : (
             <>
-              <div style={{ display: 'flex', justifyContent: 'center' }}>
-                {preview ? <img src={preview} alt={`Card do ano: ${y.activeDays} dias de evolução em ${y.year}`} style={{ width: 'min(100%, 340px)', aspectRatio: '9 / 16', borderRadius: 28, boxShadow: '0 30px 60px -30px rgba(20,18,24,0.5)' }} />
-                  : <Skeleton height={560} style={{ width: 'min(100%, 340px)', borderRadius: 28 }} />}
-              </div>
-              <button type="button" className="btn btn-primary lg block" onClick={share} disabled={!preview || busy}><Icon name="share" size={19} /> {busy === 'share' ? 'Abrindo…' : 'Compartilhar no Instagram'}</button>
-              <button type="button" className="btn btn-outline block" onClick={() => download()} disabled={!preview}><Icon name="download" size={18} /> Baixar imagem</button>
-              <div className="card stack gap-12">
-                <span className="strong t-15">Publicar no {APP_NAME}</span>
-                <div className="row-group"><SelectRow label="Para quem" value={audience} onChange={setAudience} options={[['friends', 'Amigos'], ['public', 'Público']]} /></div>
-                <button type="button" className="btn btn-dark block" onClick={publish} disabled={!preview || busy}>{busy === 'post' ? 'Publicando…' : 'Publicar no feed'}</button>
-              </div>
-              <section className="card stack gap-10" aria-label={`Detalhes de ${y.year}`}>
-                <span className="t-15"><strong>{fmt(y.checkins)}</strong> registros em <strong>{fmt(y.activeDays)}</strong> dias</span>
-                {y.longestRun > 1 && <span className="t-15">Maior sequência do ano: <strong>{y.longestRun} dias seguidos</strong></span>}
-                {y.bestMonth != null && <span className="t-15">Seu melhor mês: <strong>{MONTHS[y.bestMonth]}</strong> ({y.months[y.bestMonth]} dias)</span>}
-                {(y.km > 0 || y.pages > 0 || y.minutes > 0) && (
-                  <span className="t-15">{[y.km > 0 && `${fmt(y.km)} km`, y.pages > 0 && `${fmt(y.pages)} páginas`, y.minutes > 0 && `${fmt(Math.round(y.minutes / 6) / 10)} h de foco`].filter(Boolean).join(' · ')}</span>
-                )}
-                {y.topGoals.length > 0 && (
-                  <div className="stack gap-6">
-                    <span className="t-14 strong">Mais presentes</span>
-                    {y.topGoals.map((g) => (
-                      <span key={g.title} className="row gap-8 t-14">
-                        <span style={{ width: 10, height: 10, borderRadius: 4, background: CATEGORIES[g.category]?.color }} aria-hidden="true" />
-                        <span className="grow">{g.title}</span><span className="secondary">{g.days} dias</span>
-                      </span>
-                    ))}
+              <StoryCard preview={preview} alt={`Card do ano: ${y.activeDays} dias de evolução em ${y.year}`} busy={busy} audience={audience} setAudience={setAudience} onShare={share} onPublish={publish} onDownload={() => download()} />
+              <section className="stack gap-8" aria-label={`Detalhes de ${y.year}`}>
+                <div className="block-pair">
+                  <Block tone="sage" as="div" style={{ gap: 4 }}><span className="num t-40" style={{ lineHeight: 1 }}>{fmt(y.checkins)}</span><span className="t-14 strong">{y.checkins === 1 ? 'registro' : 'registros'}</span></Block>
+                  <Block tone="blue" as="div" style={{ gap: 4 }}><span className="num t-40" style={{ lineHeight: 1 }}>{fmt(y.activeDays)}</span><span className="t-14 strong">{y.activeDays === 1 ? 'dia ativo' : 'dias ativos'}</span></Block>
+                </div>
+                {(y.longestRun > 1 || y.bestMonth != null || totals || y.achievements.length > 0 || y.accessories.length > 0) && (
+                  <div className="list-card">
+                    {y.longestRun > 1 && <DetailRow tone="mustard" icon="flame" label="Maior sequência do ano" value={`${y.longestRun} dias seguidos`} />}
+                    {y.bestMonth != null && <DetailRow tone="sage" icon="calendar" label="Seu melhor mês" value={`${capitalize(MONTHS[y.bestMonth])}, ${y.months[y.bestMonth]} ${y.months[y.bestMonth] === 1 ? 'dia' : 'dias'}`} />}
+                    {totals && <DetailRow tone="blue" icon="timer" label="No total" value={totals} />}
+                    {y.achievements.length > 0 && <DetailRow tone="clay" icon="medal" label="Conquistas" value={y.achievements.join(', ')} />}
+                    {y.accessories.length > 0 && <DetailRow tone="teal" icon="user" label="Acessórios do Broto" value={y.accessories.map((a) => a.name).join(', ')} />}
                   </div>
                 )}
                 {y.topCheer && (
-                  <span className="row gap-8 t-15"><Avatar user={y.topCheer} size={28} /><span><strong>{firstName(y.topCheer.name)}</strong> foi sua maior torcida: {y.topCheer.count} “Boa!”</span></span>
+                  <Block tone="teal" as="div" className="row-block">
+                    <Avatar user={y.topCheer} size={46} />
+                    <p className="grow t-15"><strong>{firstName(y.topCheer.name)}</strong> foi sua maior torcida: {y.topCheer.count} “Boa!”</p>
+                  </Block>
                 )}
-                {y.achievements.length > 0 && <span className="t-15">Conquistas: <strong>{y.achievements.join(', ')}</strong></span>}
-                {y.accessories.length > 0 && <span className="t-15">Acessórios do Broto: <strong>{y.accessories.map((a) => a.name).join(', ')}</strong></span>}
+                {y.topGoals.length > 0 && (
+                  <>
+                    <GroupTitle>Mais presentes</GroupTitle>
+                    <div className="list-card">
+                      {y.topGoals.map((g) => (
+                        <div key={g.title} className="list-row">
+                          <PlantTile tone={goalTone(CATEGORIES[g.category]?.color)} kind="tree" />
+                          <span className="grow t-16" style={{ fontWeight: 600 }}>{g.title}</span>
+                          <span className="t-14 muted" style={{ whiteSpace: 'nowrap' }}>{g.days} {g.days === 1 ? 'dia' : 'dias'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
               </section>
             </>
           )}
         </>
       )}
-    </div>
+    </GardenScreen>
   );
 }

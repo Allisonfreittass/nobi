@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Icon from './Icon.jsx';
+import { PlantTile, plantFor, plantOfStreak } from './Garden.jsx';
 import { ProgressBar, StreakPill, WeekDots } from './ui.jsx';
-import { CATEGORIES, KIND_LABEL, firstName, unitShort, goalColor } from '../lib/format.js';
+import { KIND_LABEL, firstName, goalBar, goalTone, unitShort } from '../lib/format.js';
 import { useCheckin } from '../lib/useCheckin.js';
 import GoalActions from './GoalActions.jsx';
 import { useToast } from '../lib/toast.jsx';
@@ -45,7 +46,7 @@ export function actionFor(g) {
     return { label: `Registrar ${singular(u)}`, kind: 'add', body: { value: 1 } };
   }
   if (st.doneToday) return { label: 'Feito hoje', kind: 'undo', done: true };
-  return { label: 'Check-in', kind: 'add', body: u === 'min' ? { minutes: st.need } : { value: Math.max(1, st.need - st.todayValue) } };
+  return { label: 'Registrar', kind: 'add', body: u === 'min' ? { minutes: st.need } : { value: Math.max(1, st.need - st.todayValue) } };
 }
 
 export default function GoalCard({ goal, meId, onChange, onRemove, compact }) {
@@ -54,8 +55,7 @@ export default function GoalCard({ goal, meId, onChange, onRemove, compact }) {
   const { checkin, undo } = useCheckin(onChange);
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState(false);
-  const g = { ...goal, meId, color: goalColor(goal.color) };
-  const cat = CATEGORIES[g.category];
+  const g = { ...goal, meId };
   const [value, hint] = valueLine(g);
   const act = actionFor(g);
   const streakActive = g.status.periodDone || g.status.doneToday;
@@ -73,31 +73,27 @@ export default function GoalCard({ goal, meId, onChange, onRemove, compact }) {
   const title = g.shared?.endsAt ? <Link to={`/desafios/${g.id}`}>{g.title}</Link> : <Link to={`/metas/${g.id}`}>{g.title}</Link>;
 
   return (
-    <article className="card stack gap-12" aria-label={g.title}>
+    <article className="block tone-card" aria-label={g.title}>
       <div className="row gap-12" style={{ alignItems: 'flex-start' }}>
-        <span style={{ width: 40, height: 40, borderRadius: 14, flexShrink: 0, background: g.color, color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-hidden="true">
-          <Icon name={cat.icon} size={20} stroke={2.2} />
-        </span>
+        <PlantTile tone={goalTone(g.color)} kind={g.kind === 'project' ? plantFor(g.pct) : plantOfStreak(g.streak)} />
         <div className="grow stack" style={{ gap: 2 }}>
-          <h3 className="t-16 strong" style={{ lineHeight: 1.25 }}>{title}</h3>
-          <span className="t-13 muted ellipsis">{metaLine(g)}</span>
+          <h3 className="t-16 strong" style={{ lineHeight: 1.25, overflowWrap: 'anywhere' }}>{title}</h3>
+          <span className="t-14 muted ellipsis">{metaLine(g)}</span>
         </div>
-        <StreakPill value={streakValue} unit={unitShort(g.streak.unit, streakValue)} active={streakActive} bump />
-        <button type="button" className="icon-btn plain" aria-label={`Opções de ${g.title}`} onClick={() => setMenu(true)} style={{ width: 36, height: 36, marginRight: -8, marginTop: -2 }}>
-          <Icon name="more" size={20} />
-        </button>
+        <button type="button" className="more-btn" aria-label={`Opções de ${g.title}`} onClick={() => setMenu(true)}><Icon name="more" size={20} /></button>
       </div>
-      {!compact && (
-        <>
-          <div className="row between gap-8" style={{ alignItems: 'baseline' }}>
+      <div className="row between gap-8">
+        {!compact && (
+          <span className="stack grow" style={{ gap: 1 }}>
             <span className="strong t-15">{value}</span>
-            {hint && <span className="t-13 muted ellipsis" style={{ textAlign: 'right' }}>{hint}</span>}
-          </div>
-          <ProgressBar value={g.pct} color={g.color} label={`Progresso de ${g.title}`} />
-        </>
-      )}
-      <div className="row between gap-12">
-        <WeekDots days={g.status.last7} color={g.color} />
+            {hint && <span className="t-14 muted ellipsis">{hint}</span>}
+          </span>
+        )}
+        <StreakPill value={streakValue} unit={unitShort(g.streak.unit, streakValue)} active={streakActive} bump />
+      </div>
+      {!compact && <ProgressBar value={g.pct} color={goalBar(g.color)} label={`Progresso de ${g.title}`} />}
+      <div className="row between gap-12 wrap">
+        <WeekDots days={g.status.last7} color={goalBar(g.color)} />
         <button type="button" className={`btn sm ${act.done ? 'btn-soft' : 'btn-dark'}`} onClick={run} disabled={busy || (act.done && g.kind === 'count')} aria-pressed={act.kind === 'undo' ? true : undefined}>
           {act.done && <Icon name="check" size={17} stroke={2.4} />}
           {act.label}

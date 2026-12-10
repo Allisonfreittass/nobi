@@ -29,6 +29,15 @@ function habitDays(goals, checkins, from, to, today) {
   });
 }
 
+/** Cumprimento de cada hábito no intervalo: dias feitos / dias que contam. */
+function habitProgress(goals, checkins, from, to, today) {
+  return goals.map((g) => {
+    const mine = checkins.filter((c) => String(c.goalId) === g.id);
+    const days = habitDays([g], mine, from, to, today);
+    return { ...goalBrief(g), streak: g.streak, done: days.reduce((s, d) => s + d.done, 0), active: days.reduce((s, d) => s + d.active, 0) };
+  });
+}
+
 function objectiveCard(g) {
   return {
     ...g, // objetivo completo: o menu ⋯ edita e arquiva a partir daqui
@@ -90,10 +99,10 @@ metas.get('/', async (req, res) => {
       if (!groups.has(k)) groups.set(k, { goal: goalBrief(goalById.get(k)), tasks: [] });
       groups.get(k).tasks.push(withGoal(t));
     }
-    const weekly = goals.filter((g) => g.kind === 'weekly').map((g) => ({ ...goalBrief(g), value: g.status.weekValue, need: g.status.need }));
+    const weekly = goals.filter((g) => g.kind === 'weekly').map((g) => ({ ...goalBrief(g), value: g.status.weekValue, need: g.status.need, streak: g.streak }));
     return res.json({
       view, today, start: ws, end: we,
-      habits: { done: past.reduce((s, d) => s + d.done, 0), total: past.reduce((s, d) => s + d.active, 0), days },
+      habits: { done: past.reduce((s, d) => s + d.done, 0), total: past.reduce((s, d) => s + d.active, 0), days, goals: habitProgress(habits, checkins, ws, we, today) },
       weekly,
       taskGroups: [...groups.values()],
     });
@@ -114,6 +123,7 @@ metas.get('/', async (req, res) => {
       view, today, start: ms, end: me,
       habitsPct: total ? Math.round((done / total) * 100) : null,
       habitsDone: done, habitsTotal: total,
+      days: days.map(({ date, active, done: ok }) => ({ date, active, done: ok })),
       tasksDone: doneTasks.length,
       milestones: doneTasks.filter((t) => t.isMilestone).map(withGoal),
       dueThisMonth: dueTasks.map(withGoal),

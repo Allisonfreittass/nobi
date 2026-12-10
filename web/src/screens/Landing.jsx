@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { BrotoHead } from '../components/Broto.jsx';
 import { BrotoPlayer, CLIP_PATH, seek, show } from '../components/BrotoHero.jsx';
 import { useMascotMotion } from '../lib/session.jsx';
+import { useStatusBar } from '../lib/statusBar.js';
 import { APP_NAME, MASCOT_NAME } from '../config.js';
 import '../styles/landing.css';
 
@@ -458,6 +459,7 @@ function About() {
 
 export default function Landing() {
   const rootRef = useRef(null);
+  useStatusBar('#F7F5F0'); // a landing ainda não tem o céu no topo
 
   // Seções aparecem ao rolar.
   useEffect(() => {

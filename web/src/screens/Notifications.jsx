@@ -1,13 +1,58 @@
 import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import Icon from '../components/Icon.jsx';
-import Broto, { BrotoHead } from '../components/Broto.jsx';
-import { Avatar, BackButton, ErrorNote, Skeleton } from '../components/ui.jsx';
+import { Block, Dot, GardenScreen, GroupTitle } from '../components/Garden.jsx';
+import { Avatar, ErrorNote, Skeleton } from '../components/ui.jsx';
+import { clubTone } from './community/parts.jsx';
 import { invalidateLoad, useLoad } from '../lib/useLoad.js';
 import { useToast } from '../lib/toast.jsx';
-import { brotoOf, useSession } from '../lib/session.jsx';
+import { useSession } from '../lib/session.jsx';
 import { api } from '../lib/api.js';
 import { firstName, timeAgo } from '../lib/format.js';
+
+const ASKS = ['follow-request', 'invite', 'pair-invite', 'group-invite', 'book-invite'];
+
+const dayOf = (at) => {
+  const d = new Date(at).toDateString();
+  if (d === new Date().toDateString()) return 'Hoje';
+  if (d === new Date(Date.now() - 86400000).toDateString()) return 'Ontem';
+  return 'Antes';
+};
+/** "12 min" hoje, "19h" ontem, "3 dias" antes disso. */
+const when = (at) => (dayOf(at) === 'Ontem' ? `${new Date(at).getHours()}h` : timeAgo(at).replace('há ', ''));
+
+/** Convite ou pedido que espera resposta: bloco de cor com as duas opções. */
+function Ask({ tone, user, icon, title, sub, yes, no, onYes, onNo, to }) {
+  const face = user ? <Avatar user={user} size={46} /> : <Dot icon={icon || 'users'} />;
+  return (
+    <Block tone={tone} as="article" aria-label={title}>
+      <div className="row gap-12">
+        {user ? <Link to={`/u/${user.username}`} aria-label={`Ver perfil de ${user.name}`}>{face}</Link> : face}
+        <span className="grow stack" style={{ gap: 2, minWidth: 0 }}>
+          <span className="title t-18" style={{ fontWeight: 800, overflowWrap: 'anywhere' }}>{title}</span>
+          {sub && <span className="t-14" style={{ fontWeight: 500 }}>{sub}</span>}
+        </span>
+      </div>
+      <div className="row gap-8 wrap">
+        {to ? <Link to={to} className="btn btn-dark">{yes}</Link> : <button type="button" className="btn btn-dark" onClick={onYes}>{yes}</button>}
+        {onNo && <button type="button" className="btn btn-soft" aria-label={`${no}: ${title}`} onClick={onNo}>{no}</button>}
+      </div>
+    </Block>
+  );
+}
+
+/** Aviso comum: abre o que aconteceu. */
+function Row({ to, user, icon, tone, title, sub, at }) {
+  return (
+    <Link to={to} className="list-row">
+      {user ? <Avatar user={user} size={46} /> : <Dot tone={tone} icon={icon} />}
+      <span className="grow stack" style={{ gap: 1, minWidth: 0 }}>
+        <span className="t-16" style={{ fontWeight: 600, lineHeight: 1.25, overflowWrap: 'anywhere' }}>{title}</span>
+        {sub && <span className="t-14 muted notice-text">{sub}</span>}
+      </span>
+      {at && <span className="t-13 muted" style={{ whiteSpace: 'nowrap' }}>{when(at)}</span>}
+    </Link>
+  );
+}
 
 export default function Notifications() {
   const { me } = useSession();
@@ -18,13 +63,18 @@ export default function Notifications() {
   const drop = (id) => setData((d) => ({ ...d, items: d.items.filter((i) => i.id !== id) }));
 
   async function follow(item, action) {
-    await api(`/users/follow-requests/${item.requestId}/${action}`, { method: 'POST' });
-    drop(item.id);
+    try {
+      await api(`/users/follow-requests/${item.requestId}/${action}`, { method: 'POST' });
+      drop(item.id);
+    } catch (e) { toast(e.message); }
   }
   async function invite(item, yes) {
-    await api(`/goals/${item.goal.id}/${yes ? 'join' : 'decline'}`, { method: 'POST' });
-    drop(item.id);
-    if (yes) navigate(`/desafios/${item.goal.id}`);
+    try {
+      await api(`/goals/${item.goal.id}/${yes ? 'join' : 'decline'}`, { method: 'POST' });
+      invalidateLoad('/goals/invites', '/home/challenges');
+      drop(item.id);
+      if (yes) navigate(`/desafios/${item.goal.id}`);
+    } catch (e) { toast(e.message); }
   }
 
   async function pair(item, yes) {
@@ -46,119 +96,74 @@ export default function Notifications() {
     } catch (e) { toast(e.message); drop(item.id); }
   }
 
-  function render(i) {
+  function ask(i) {
+    const who = i.user ? firstName(i.user.name) : 'Alguém';
     switch (i.type) {
-      case 'reminder':
-        return (
-          <Link to="/metas" className="list-row">
-            <span style={{ flexShrink: 0 }}><BrotoHead size={44} /></span>
-            <span className="grow t-14"><strong>{i.count === 1 ? "Falta" : "Faltam"} {i.count} hoje.</strong> {i.titles.join(', ')}. Sem pressa: cada objetivo tem a sua sequência.</span>
-          </Link>
-        );
       case 'follow-request':
-        return (
-          <div className="list-row">
-            <Avatar user={i.user} size={44} />
-            <span className="grow t-14"><strong>{i.user.name}</strong> quer seguir você</span>
-            <button type="button" className="btn btn-dark sm" onClick={() => follow(i, 'accept')}>Aceitar</button>
-            <button type="button" className="icon-btn plain" aria-label="Recusar" onClick={() => follow(i, 'decline')}><Icon name="close" /></button>
-          </div>
-        );
+        return <Ask tone="teal" user={i.user} title={`${i.user.name} quer seguir você`} yes="Aceitar" no="Recusar" onYes={() => follow(i, 'accept')} onNo={() => follow(i, 'decline')} />;
       case 'invite':
-        return (
-          <div className="list-row">
-            <Avatar user={i.user} size={44} />
-            <span className="grow t-14"><strong>{firstName(i.user?.name)}</strong> chamou você para <strong>{i.goal.title}</strong> · {i.goal.mode === 'together' ? 'Juntos' : 'Disputa'}</span>
-            <button type="button" className="btn btn-orbita sm" onClick={() => invite(i, true)}>Topar</button>
-          </div>
-        );
-      case 'book-invite':
-        return (
-          <Link to="/estante" className="list-row">
-            <Avatar user={i.user} size={44} />
-            <span className="grow t-14"><strong>{firstName(i.user.name)}</strong> chamou você para ler <strong>{i.book.title}</strong> junto</span>
-            <Icon name="book" size={18} />
-          </Link>
-        );
+        return <Ask tone="sage" user={i.user} icon="trophy" title={`${who} chamou você para ${i.goal.title}`} sub={i.goal.mode === 'together' ? 'Juntos, sem competição' : 'Disputa, com ranking semanal'} yes="Topar" no="Agora não" onYes={() => invite(i, true)} onNo={() => invite(i, false)} />;
       case 'pair-invite':
-        return (
-          <div className="list-row">
-            <Avatar user={i.user} size={44} />
-            <span className="grow t-14"><strong>{firstName(i.user.name)}</strong> quer uma sequência a dois: o dia conta quando os dois registram algo.</span>
-            <button type="button" className="btn btn-dark sm" onClick={() => pair(i, true)}>Topar</button>
-            <button type="button" className="icon-btn plain" aria-label="Recusar sequência a dois" onClick={() => pair(i, false)}><Icon name="close" /></button>
-          </div>
-        );
-      case 'pair-nudge':
-        return (
-          <Link to="/" className="list-row">
-            <Avatar user={i.user} size={44} />
-            <span className="grow t-14"><strong>{firstName(i.user.name)}</strong> está esperando você: falta seu registro para a sequência a dois contar hoje <span className="muted">· {timeAgo(i.at)}</span></span>
-            <Icon name="flame" size={18} />
-          </Link>
-        );
-      case 'nudge':
-        return (
-          <Link to={i.goal.challenge ? `/desafios/${i.goal.id}` : `/metas/${i.goal.id}`} className="list-row">
-            <Avatar user={i.user} size={44} />
-            <span className="grow t-14"><strong>{firstName(i.user.name)}</strong> lembrou de você: falta você hoje em <strong>{i.goal.title}</strong> <span className="muted">· {timeAgo(i.at)}</span></span>
-            <Icon name="chevron" size={18} />
-          </Link>
-        );
+        return <Ask tone="blue" user={i.user} title={`${who} quer uma sequência a dois`} sub="O dia conta quando os dois registram algo." yes="Topar" no="Agora não" onYes={() => pair(i, true)} onNo={() => pair(i, false)} />;
       case 'group-invite':
-        return (
-          <div className="list-row">
-            {i.user ? <Avatar user={i.user} size={44} /> : <Icon name="users" size={28} />}
-            <span className="grow t-14">{i.user ? <strong>{firstName(i.user.name)}</strong> : 'Alguém'} chamou você para o grupo <strong>{i.club.name}</strong></span>
-            <button type="button" className="btn btn-dark sm" onClick={() => group(i, true)}>Entrar</button>
-            <button type="button" className="icon-btn plain" aria-label={`Recusar convite para ${i.club.name}`} onClick={() => group(i, false)}><Icon name="close" /></button>
-          </div>
-        );
-      case 'reaction':
-        return (
-          <Link to={`/u/${me.username}`} className="list-row">
-            <Avatar user={i.user} size={44} />
-            <span className="grow t-14"><strong>{firstName(i.user.name)}</strong> disse “Boa!” {i.post.title ? <>em <strong>{i.post.title}</strong></> : 'no seu post'} <span className="muted">· {timeAgo(i.at)}</span></span>
-            <Icon name="clap" size={18} />
-          </Link>
-        );
-      case 'tag':
-        return (
-          <Link to={`/u/${i.user.username}`} className="list-row">
-            <Avatar user={i.user} size={44} />
-            <span className="grow t-14"><strong>{firstName(i.user.name)}</strong> marcou você num post: “{i.text}” <span className="muted">· {timeAgo(i.at)}</span></span>
-            <Icon name="users" size={18} />
-          </Link>
-        );
-      case 'mention':
-        return (
-          <Link to={i.post.author ? `/u/${i.post.author}` : `/u/${i.user.username}`} className="list-row">
-            <Avatar user={i.user} size={44} />
-            <span className="grow t-14"><strong>{firstName(i.user.name)}</strong> mencionou você: “{i.text}” <span className="muted">· {timeAgo(i.at)}</span></span>
-            <Icon name="comment" size={18} />
-          </Link>
-        );
-      case 'comment':
-        return (
-          <Link to={`/u/${me.username}`} className="list-row">
-            <Avatar user={i.user} size={44} />
-            <span className="grow t-14"><strong>{firstName(i.user.name)}</strong> comentou: “{i.text}” <span className="muted">· {timeAgo(i.at)}</span></span>
-          </Link>
-        );
+        return <Ask tone={clubTone(i.club)} user={i.user} title={`${who} chamou você para o grupo ${i.club.name}`} yes="Entrar" no="Recusar" onYes={() => group(i, true)} onNo={() => group(i, false)} />;
+      case 'book-invite':
+        return <Ask tone="mustard" user={i.user} title={`${who} chamou você para ler ${i.book.title} junto`} yes="Ver na estante" to="/estante" />;
       default:
         return null;
     }
   }
 
+  function row(i) {
+    const who = i.user ? firstName(i.user.name) : '';
+    const at = i.at;
+    switch (i.type) {
+      case 'reminder':
+        return <Row to="/metas" icon="timer" tone="mustard" title={`${i.count === 1 ? 'Falta' : 'Faltam'} ${i.count} hoje`} sub={`${i.titles.join(', ')}. Sem pressa: cada meta tem a sua sequência.`} />;
+      case 'pair-nudge':
+        return <Row to="/" user={i.user} at={at} title={`${who} está esperando você`} sub="Falta seu registro para a sequência a dois contar hoje" />;
+      case 'nudge':
+        return <Row to={i.goal.challenge ? `/desafios/${i.goal.id}` : `/metas/${i.goal.id}`} user={i.user} at={at} title={`${who} lembrou de você`} sub={`Falta você em ${i.goal.title}`} />;
+      case 'reaction':
+        return <Row to={`/u/${me.username}`} user={i.user} at={at} title={`${who} disse “Boa!”`} sub={i.post.title || 'No seu post'} />;
+      case 'tag':
+        return <Row to={`/u/${i.user.username}`} user={i.user} at={at} title={`${who} marcou você num post`} sub={i.text ? `“${i.text}”` : null} />;
+      case 'mention':
+        return <Row to={i.post.author ? `/u/${i.post.author}` : `/u/${i.user.username}`} user={i.user} at={at} title={`${who} mencionou você`} sub={`“${i.text}”`} />;
+      case 'comment':
+        return <Row to={`/u/${me.username}`} user={i.user} at={at} title={`${who} comentou`} sub={`“${i.text}”`} />;
+      default:
+        return null;
+    }
+  }
+
+  const items = data?.items || [];
+  const asks = items.filter((i) => ASKS.includes(i.type));
+  const news = items.filter((i) => !ASKS.includes(i.type));
+  const groups = ['Hoje', 'Ontem', 'Antes'].map((day) => [day, news.filter((i) => dayOf(i.at) === day)]).filter(([, l]) => l.length);
+  const empty = data && items.length === 0;
+
   return (
-    <div className="screen">
-      <header className="screen-head"><BackButton /><h1 className="title t-20">Notificações</h1><span style={{ width: 44 }} /></header>
+    <GardenScreen title="Avisos" back pose={empty ? 'sleep' : 'wave'} poseSize={130}>
       <ErrorNote error={error} onRetry={reload} />
-      {!data && !error && <Skeleton height={240} />}
-      {data?.items.length === 0 && (
-        <div className="card empty"><Broto size={90} expression="padrao" {...brotoOf(me)} /><p className="t-15 secondary">Tudo em dia por aqui.</p></div>
+      {!data && !error && <><Skeleton height={130} /><Skeleton height={240} /></>}
+      {empty && (
+        <Block tone="blue">
+          <h2 className="title t-22" style={{ fontWeight: 800 }}>Tudo em dia por aqui</h2>
+          <p className="t-15">Nenhum aviso. Aproveitei para cochilar.</p>
+        </Block>
       )}
-      {data?.items.length > 0 && <div className="card flush card-list">{data.items.map((i) => <div key={i.id}>{render(i)}</div>)}</div>}
-    </div>
+      {asks.length > 0 && (
+        <section className="stack gap-8" aria-label="Convites e pedidos">
+          {asks.map((i) => <div key={i.id}>{ask(i)}</div>)}
+        </section>
+      )}
+      {groups.map(([day, list]) => (
+        <section key={day} className="stack gap-8" aria-label={day}>
+          <GroupTitle>{day}</GroupTitle>
+          <ul className="list-card">{list.map((i) => <li key={i.id}>{row(i)}</li>)}</ul>
+        </section>
+      ))}
+    </GardenScreen>
   );
 }

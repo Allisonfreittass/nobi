@@ -13,6 +13,12 @@ import { CelebrateProvider } from './lib/celebrate.jsx';
 import { ConfirmProvider } from './lib/confirm.jsx';
 import './styles/tokens.css';
 import './styles/app.css';
+import './styles/garden.css';
+import './styles/area-conta.css';
+import './styles/area-inicio.css';
+import './styles/area-treinos.css';
+import './styles/area-pessoas.css';
+import './styles/area-perfil.css';
 import { APP_NAME } from './config.js';
 
 document.title = APP_NAME;

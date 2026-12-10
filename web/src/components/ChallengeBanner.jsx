@@ -1,23 +1,24 @@
 import { Link } from 'react-router-dom';
-import Broto from './Broto.jsx';
-import Icon from './Icon.jsx';
-import { useBroto } from '../lib/session.jsx';
+import { Block } from './Garden.jsx';
+import { ProgressBar } from './ui.jsx';
+import { goalTone } from '../lib/format.js';
 
+const points = (n) => `${n} ${n === 1 ? 'ponto' : 'pontos'}`;
+
+/** Desafio ativo: a posição (disputa) ou o grupo (juntos), com o andamento dos dias. */
 export default function ChallengeBanner({ c }) {
-  const broto = useBroto();
-  const sub = c.position
-    ? `${c.position}º lugar${c.ahead ? ` · a ${c.ahead.gap} pts de ${c.ahead.name}` : ' · liderando'}`
-    : `sequência do grupo: ${c.groupStreak} · ${c.doneTodayCount} de ${c.participantsCount} hoje`;
+  const versus = Boolean(c.position);
+  const title = !versus ? c.title : c.ahead ? `Você está em ${c.position}º em ${c.title}` : `Você lidera ${c.title}`;
+  const sub = !versus
+    ? `${c.doneTodayCount} de ${c.participantsCount} já fizeram hoje. Sequência do grupo: ${c.groupStreak}.`
+    : !c.ahead ? 'Aproveita a vista.'
+      : c.ahead.gap > 0 ? `${c.ahead.gap === 1 ? 'Falta' : 'Faltam'} ${points(c.ahead.gap)} para alcançar ${c.ahead.name}.` : `Empate com ${c.ahead.name}.`;
   return (
-    <Link to={`/desafios/${c.id}`} className="card block-orbita tap" style={{ display: 'flex', alignItems: 'center', gap: 14, position: 'relative', overflow: 'hidden', minHeight: 104 }}>
-      <div className="grow stack gap-4" style={{ zIndex: 1 }}>
-        <span className="label-caps t-12">Desafio · dia {c.day} de {c.totalDays}</span>
-        <span className="title t-22" style={{ fontWeight: 800 }}>{c.title}</span>
-        <span className="t-13 row gap-6"><Icon name="trophy" size={15} /> {sub}</span>
-      </div>
-      <div style={{ marginRight: -6, marginBottom: -22, alignSelf: 'flex-end' }}>
-        <span className="broto-plate round" style={{ padding: 4 }}><Broto size={72} expression="foco" {...broto} shadow={false} /></span>
-      </div>
-    </Link>
+    <Block as={Link} to={`/desafios/${c.id}`} tone={goalTone(c.color)} style={{ gap: 10 }}>
+      <span className="row between gap-12 t-14 strong"><span>Desafio</span><span>dia {c.day} de {c.totalDays}</span></span>
+      <span className="title t-22" style={{ fontWeight: 800 }}>{title}</span>
+      <ProgressBar value={c.day / c.totalDays} height={10} label="Dias do desafio" />
+      <span className="t-14" style={{ fontWeight: 500 }}>{sub}</span>
+    </Block>
   );
 }

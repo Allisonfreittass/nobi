@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
-import { Avatar, BackButton, Chip, ErrorNote, SelectRow } from '../components/ui.jsx';
+import { Block, GardenScreen } from '../components/Garden.jsx';
+import { Avatar, Chip, ErrorNote, SelectRow } from '../components/ui.jsx';
 import { useSession } from '../lib/session.jsx';
 import { useToast } from '../lib/toast.jsx';
 import { api } from '../lib/api.js';
@@ -58,60 +59,71 @@ export default function EditProfile() {
   const all = [...new Set([...INTERESTS, ...form.interests])];
   const preview = { ...me, name: form.name || me.name, avatarUrl: form.avatarUrl };
 
-  return (
-    <div className="screen no-nav">
-      <header className="screen-head">
-        <BackButton />
-        <h1 className="title t-20">Editar perfil</h1>
-        <button type="button" className="btn btn-primary sm" style={{ height: 44 }} onClick={save} disabled={busy || uploading || check.state !== 'ok' || !form.name.trim()}>Salvar</button>
-      </header>
+  const canSave = !busy && !uploading && check.state === 'ok' && Boolean(form.name.trim());
+  const close = () => (window.history.length > 1 ? window.history.back() : navigate('/perfil', { replace: true }));
 
-      <section className="stack center gap-10">
-        <span style={{ width: 96, height: 96, borderRadius: 32, overflow: 'hidden', display: 'inline-flex' }}><Avatar user={preview} size={96} className="profile-avatar" /></span>
-        <span className="t-13 muted">Foto ou avatar do Broto</span>
-        <div className="row gap-8 wrap" style={{ justifyContent: 'center' }}>
-          <button type="button" className="btn btn-outline sm" disabled={uploading} onClick={() => fileRef.current?.click()}><Icon name="camera" size={17} /> {uploading ? 'Enviando…' : 'Foto'}</button>
-          <button type="button" className="btn btn-outline sm" aria-pressed={form.avatarUrl === 'broto'} onClick={() => set('avatarUrl', 'broto')}>Avatar do Broto</button>
-          {form.avatarUrl && <button type="button" className="btn btn-ghost sm" onClick={() => set('avatarUrl', '')}>Usar inicial</button>}
+  return (
+    <GardenScreen
+      title="Editar perfil"
+      titleSize="md"
+      nav={false}
+      onClose={close}
+      plants={[['tree', 60, 70]]}
+      foot={(
+        <>
+          <ErrorNote error={error} />
+          <button type="button" className="btn btn-primary" onClick={save} disabled={!canSave}>{busy ? 'Salvando…' : 'Salvar'}</button>
+          <Link to="/configuracoes" className="btn btn-ghost">Mais em Configurações <Icon name="chevron" size={18} /></Link>
+        </>
+      )}
+    >
+      <Block tone="mustard" aria-label="Foto do perfil">
+        <div className="row gap-16">
+          <Avatar user={preview} size={96} />
+          <div className="grow stack gap-8" style={{ alignItems: 'flex-start' }}>
+            <button type="button" className="btn btn-dark sm" disabled={uploading} onClick={() => fileRef.current?.click()}><Icon name="camera" size={18} /> {uploading ? 'Enviando…' : 'Escolher foto'}</button>
+            <button type="button" className="btn btn-soft sm" aria-pressed={form.avatarUrl === 'broto'} onClick={() => set('avatarUrl', 'broto')}>{form.avatarUrl === 'broto' && <Icon name="check" size={16} stroke={2.6} />}Usar o Broto</button>
+            {form.avatarUrl && <button type="button" className="btn btn-ghost sm" onClick={() => set('avatarUrl', '')}>Usar a inicial</button>}
+          </div>
         </div>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} aria-label="Escolher foto" />
-      </section>
+      </Block>
 
-      <label className="field">Nome<input className="input" value={form.name} maxLength={60} onChange={(e) => set('name', e.target.value)} autoComplete="name" /></label>
-      <div className="field">
-        <label htmlFor="username">Nome de usuário</label>
-        <div className="input-prefix"><span aria-hidden="true">@</span>
-          <input id="username" className="input" value={form.username} maxLength={24} autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => set('username', e.target.value.toLowerCase().replace(/\s/g, ''))} aria-describedby="username-hint" />
+      <Block tone="card" aria-label="Seus dados" style={{ gap: 16 }}>
+        <label className="field">Nome<input className="input" value={form.name} maxLength={60} onChange={(e) => set('name', e.target.value)} autoComplete="name" /></label>
+        <div className="field">
+          <label htmlFor="username">Nome de usuário</label>
+          <div className="input-prefix"><span aria-hidden="true">@</span>
+            <input id="username" className="input" value={form.username} maxLength={24} autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => set('username', e.target.value.toLowerCase().replace(/\s/g, ''))} aria-describedby="username-hint" />
+          </div>
+          <span id="username-hint" className={`field-hint ${check.state === 'err' ? 'err' : check.msg ? 'ok' : ''}`} aria-live="polite">
+            {check.state === 'checking' ? 'Verificando…' : check.msg || ' '}
+          </span>
         </div>
-        <span id="username-hint" className={`field-hint ${check.state === 'err' ? 'err' : check.msg ? 'ok' : ''}`} aria-live="polite">
-          {check.state === 'checking' ? 'Verificando…' : check.msg || ' '}
-        </span>
-      </div>
-      <div className="field">
-        <div className="row between"><label htmlFor="bio">Bio</label><span className="field-hint">{form.bio.length}/120</span></div>
-        <textarea id="bio" className="textarea" rows={3} maxLength={120} value={form.bio} onChange={(e) => set('bio', e.target.value)} placeholder="Lendo mais, correndo melhor e terminando o app." />
-      </div>
-      <div className="field">
-        <label htmlFor="city">Cidade</label>
-        <input id="city" className="input" value={form.city} maxLength={60} autoComplete="address-level2" onChange={(e) => set('city', e.target.value)} placeholder="Varginha, MG" />
-        <span className="field-hint">Opcional. Só serve para sugerir clubes perto de você; não aparece no perfil.</span>
-      </div>
+        <div className="field">
+          <div className="row between"><label htmlFor="bio">Bio</label><span className="field-hint">{form.bio.length}/120</span></div>
+          <textarea id="bio" className="textarea" rows={3} maxLength={120} value={form.bio} onChange={(e) => set('bio', e.target.value)} placeholder="Lendo mais, correndo melhor e terminando o app." />
+        </div>
+        <div className="field">
+          <label htmlFor="city">Cidade (opcional)</label>
+          <input id="city" className="input" value={form.city} maxLength={60} autoComplete="address-level2" onChange={(e) => set('city', e.target.value)} placeholder="Varginha, MG" aria-describedby="city-hint" />
+          <span id="city-hint" className="field-hint">Só serve para sugerir clubes. Não aparece no perfil.</span>
+        </div>
+      </Block>
 
-      <section className="stack gap-10">
-        <div className="stack"><h2 className="t-15 strong">Interesses</h2><span className="t-13 muted">aparecem no perfil e ajudam a achar desafios</span></div>
-        <div className="row gap-8 wrap">
+      <Block tone="card" aria-labelledby="interests-title">
+        <div className="stack" style={{ gap: 2 }}><h2 id="interests-title" className="t-15 strong">Interesses</h2><span className="t-14 muted">Aparecem no perfil e ajudam a achar desafios.</span></div>
+        <div className="row gap-8 wrap pf-chips">
           {all.map((i) => {
             const on = form.interests.includes(i);
             return <Chip key={i} on={on} onClick={() => set('interests', on ? form.interests.filter((x) => x !== i) : [...form.interests, i])}>{i}</Chip>;
           })}
         </div>
-      </section>
+      </Block>
 
-      <div className="row-group card" style={{ padding: '0 16px' }}>
-        <SelectRow label="Estatísticas no perfil" hint="sequência, consistência e mapa do mês" value={form.stats} onChange={(v) => set('stats', v)} options={[['friends', 'Amigos'], ['public', 'Público']]} />
+      <div className="list-card">
+        <SelectRow label="Estatísticas no perfil" hint="Sequência, consistência e mapa do mês" value={form.stats} onChange={(v) => set('stats', v)} options={[['friends', 'Amigos'], ['public', 'Público']]} />
       </div>
-      <ErrorNote error={error} />
-      <Link to="/configuracoes" className="btn btn-ghost">Mais em Configurações <Icon name="chevron" size={18} /></Link>
-    </div>
+    </GardenScreen>
   );
 }

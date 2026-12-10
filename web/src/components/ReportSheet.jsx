@@ -26,7 +26,7 @@ export default function ReportSheet({ open, onClose, targetType, targetId, clubS
     setError(null);
     try {
       await api('/reports', { method: 'POST', body: { targetType, targetId, clubSlug, reason, details } });
-      toast('Denúncia enviada. Obrigado por cuidar da comunidade.');
+      toast('Denúncia enviada para a moderação.');
       onDone?.();
       close();
     } catch (e) { setError(e); } finally { setBusy(false); }
@@ -34,12 +34,13 @@ export default function ReportSheet({ open, onClose, targetType, targetId, clubS
 
   return (
     <Sheet open={open} onClose={close} title={`Denunciar ${WHAT[targetType] || ''}`}>
+      <h3 className="title t-20" style={{ fontWeight: 800 }}>O que aconteceu?</h3>
       <p className="t-14 secondary">A moderação {clubSlug ? 'do clube ' : ''}vê a denúncia. A pessoa não fica sabendo quem denunciou.</p>
-      <div className="card flush card-list" role="radiogroup" aria-label="Motivo">
+      <div className="list-card" role="radiogroup" aria-label="O que aconteceu?">
         {REASONS.map(([v, label]) => (
-          <label key={v} className="list-row" style={{ cursor: 'pointer', minHeight: 52 }}>
-            <input type="radio" name="reason" value={v} checked={reason === v} onChange={() => setReason(v)} style={{ width: 20, height: 20, accentColor: 'var(--nobi-tinta)' }} />
-            <span className="t-15 strong grow">{label}</span>
+          <label key={v} className="list-row" style={{ cursor: 'pointer', minHeight: 48, padding: '4px 0' }}>
+            <span className="t-16 grow" style={{ fontWeight: 600 }}>{label}</span>
+            <input type="radio" className="pf-radio" name="reason" value={v} checked={reason === v} onChange={() => setReason(v)} />
           </label>
         ))}
       </div>
@@ -47,7 +48,7 @@ export default function ReportSheet({ open, onClose, targetType, targetId, clubS
         <textarea className="textarea" rows={3} maxLength={500} value={details} onChange={(e) => setDetails(e.target.value)} placeholder="Conte o que aconteceu" />
       </label>
       <ErrorNote error={error} />
-      <button type="button" className="btn btn-dark block" disabled={!reason || busy} onClick={send}>{busy ? 'Enviando…' : 'Enviar denúncia'}</button>
+      <button type="button" className="btn btn-dark" disabled={!reason || busy} onClick={send}>{busy ? 'Enviando…' : 'Enviar denúncia'}</button>
     </Sheet>
   );
 }

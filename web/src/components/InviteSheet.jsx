@@ -13,15 +13,15 @@ export default function InviteSheet({ open, onClose, username }) {
   }
   return (
     <Sheet open={open} onClose={onClose} title="Convidar amigos">
-      <p className="t-14 secondary">Mande este link. Quando a pessoa entrar ou criar conta por ele, vocês já ficam amigos.</p>
+      <p className="t-15 secondary">Mande este link. Quando a pessoa entrar ou criar conta por ele, vocês já se acompanham.</p>
       <label className="field">
         <span className="sr-only">Link do convite</span>
-        <input className="input" readOnly value={url} onFocus={(e) => e.target.select()} style={{ fontSize: 'var(--nobi-text-md)' }} />
+        <input className="input" readOnly value={url} onFocus={(e) => e.target.select()} />
       </label>
-      <button type="button" className="btn btn-primary block" onClick={copy}>
+      <button type="button" className="btn btn-primary account-btn" onClick={copy}>
         <Icon name={copied ? 'check' : 'share'} size={18} /> {copied ? 'Link copiado' : 'Copiar link'}
       </button>
-      <a className="btn btn-outline block" href={`https://wa.me/?text=${encodeURIComponent(`Bora evoluir junto? ${url}`)}`} target="_blank" rel="noreferrer">Enviar pelo WhatsApp</a>
+      <a className="btn btn-soft account-btn" href={`https://wa.me/?text=${encodeURIComponent(`Bora evoluir junto? ${url}`)}`} target="_blank" rel="noreferrer">Enviar pelo WhatsApp</a>
     </Sheet>
   );
 }

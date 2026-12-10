@@ -1,17 +1,27 @@
-import { useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useId, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
-import { BackButton, ErrorNote, Segmented, SelectRow, Skeleton } from '../../components/ui.jsx';
+import { Block, Dot, GardenScreen, GroupTitle, PlantTile, plantFor } from '../../components/Garden.jsx';
+import { Chip, ErrorNote, Segmented, Skeleton } from '../../components/ui.jsx';
 import { useLoad, invalidateLoad } from '../../lib/useLoad.js';
 import { api } from '../../lib/api.js';
 import { useToast } from '../../lib/toast.jsx';
 import { useConfirm } from '../../lib/confirm.jsx';
-import { shortDate } from '../../lib/format.js';
-import { Delta, kg, kgShort, progressText, setsText, volume } from './parts.jsx';
+import { fmtNum, shortDate } from '../../lib/format.js';
+import { Delta, LoadChart, PickRow, kg, kgShort, progressText, setsText, volume } from './parts.jsx';
 
-const TABS = [['programas', 'Programas'], ['comparar', 'Comparar'], ['exercicios', 'Exercícios']];
-const dayMonth = (iso) => { const [, m, d] = iso.split('-'); return `${Number(d)}/${Number(m)}`; };
+const TABS = [['exercicios', 'Evolução'], ['comparar', 'Comparar'], ['programas', 'Arquivo']];
+const MAX_CHIPS = 8; // acima disso, o seletor nativo é mais rápido que rolar botões
 const spanDays = (a, b) => (a && b ? Math.round((new Date(b) - new Date(a)) / 86400000) + 1 : 0);
+
+function Empty({ title, children }) {
+  return (
+    <Block tone="sage">
+      <h2 className="title t-22" style={{ fontWeight: 800 }}>{title}</h2>
+      <p className="t-15">{children}</p>
+    </Block>
+  );
+}
 
 // ——— Programas arquivados ———
 
@@ -20,12 +30,7 @@ function Programas({ plans, onChange }) {
   const confirm = useConfirm();
   const archived = plans.filter((p) => p.archivedAt);
   if (!archived.length) {
-    return (
-      <section className="card empty">
-        <h2 className="title t-18">Nada arquivado ainda</h2>
-        <p className="t-14 secondary" style={{ maxWidth: 320 }}>Quando você terminar um treino e arquivar, ele fica aqui com as cargas, para comparar com os próximos.</p>
-      </section>
-    );
+    return <Empty title="Nada arquivado ainda">Quando você terminar um treino e arquivar, ele fica aqui com as cargas, para comparar com os próximos.</Empty>;
   }
   async function restore(p) {
     try {
@@ -47,36 +52,55 @@ function Programas({ plans, onChange }) {
   return archived.map((p) => {
     const s = p.summary;
     return (
-      <article key={p.id} className="card stack gap-12">
-        <Link to={`/treinos/${p.id}`} className="stack gap-4 plan-link">
-          <span className="row between gap-12"><span className="title t-18 ellipsis">{p.name}</span><Icon name="chevron" size={18} className="muted" /></span>
-          <span className="t-13 secondary">{s.firstDate ? `${shortDate(s.firstDate)} a ${shortDate(s.lastDate)}` : 'Sem sessões'} · {progressText(p.progress)}</span>
+      <Block key={p.id} tone="card" as="article" aria-label={p.name}>
+        <Link to={`/treinos/${p.id}`} className="row gap-12">
+          <PlantTile tone="sage" kind={plantFor(p.progress.pct)} />
+          <span className="grow stack" style={{ gap: 2, minWidth: 0 }}>
+            <span className="title t-20 anywhere" style={{ fontWeight: 800 }}>{p.name}</span>
+            <span className="t-14 muted">{s.firstDate ? `${shortDate(s.firstDate)} a ${shortDate(s.lastDate)}` : 'Sem sessões'} · {progressText(p.progress)}</span>
+          </span>
+          <Icon name="chevron" size={20} className="muted" />
         </Link>
         <div className="stat-row">
-          <div><span className="num t-20">{s.sessions}</span><span className="t-12 muted">treinos</span></div>
-          <div><span className="num t-20">{Math.round(s.volume / 1000).toLocaleString('pt-BR')} t</span><span className="t-12 muted">volume</span></div>
-          <div><span className="num t-20">{s.sessions ? Math.round(s.volume / s.sessions).toLocaleString('pt-BR') : 0}</span><span className="t-12 muted">kg por treino</span></div>
+          <div><span className="num t-20">{s.sessions}</span><span className="t-13 muted">treinos</span></div>
+          <div><span className="num t-20">{Math.round(s.volume / 1000).toLocaleString('pt-BR')} t</span><span className="t-13 muted">volume</span></div>
+          <div><span className="num t-20">{s.sessions ? Math.round(s.volume / s.sessions).toLocaleString('pt-BR') : 0}</span><span className="t-13 muted">kg por treino</span></div>
         </div>
         {s.exercises.length > 0 && (
-          <div className="stack gap-4">
+          <div className="stack gap-6">
             {s.exercises.slice(0, 3).map((e) => (
-              <div key={e.slug} className="row between gap-8 t-13">
+              <div key={e.slug} className="row between gap-8 t-14">
                 <span className="ellipsis">{e.name}</span>
-                <span className="secondary" style={{ whiteSpace: 'nowrap' }}>{kg(e.firstLoad)} → <strong>{kg(e.bestLoad)}</strong></span>
+                <span className="muted" style={{ whiteSpace: 'nowrap' }}>{kg(e.firstLoad)} → <strong>{kg(e.bestLoad)}</strong></span>
               </div>
             ))}
           </div>
         )}
-        <div className="row gap-8">
-          <button type="button" className="btn btn-outline sm" onClick={() => restore(p)}>Restaurar</button>
+        <div className="row between gap-8">
+          <button type="button" className="btn btn-soft sm" onClick={() => restore(p)}>Restaurar</button>
           <button type="button" className="icon-btn plain" aria-label={`Excluir ${p.name} de vez`} onClick={() => destroy(p)}><Icon name="trash" size={18} /></button>
         </div>
-      </article>
+      </Block>
     );
   });
 }
 
 // ——— Um programa contra o outro ———
+
+/** Bloco inteiro que abre o seletor nativo para trocar o programa. */
+function PlanPick({ tone, label, value, options, onChange }) {
+  const id = useId();
+  const current = options.find(([v]) => v === value);
+  return (
+    <Block tone={tone} as="div" className="pick plan-pick">
+      <label htmlFor={id} className="row between gap-8 t-14" style={{ fontWeight: 500 }}>{label}<Icon name="chevron" size={18} style={{ transform: 'rotate(90deg)' }} /></label>
+      <span className="title t-22 anywhere" style={{ fontWeight: 800 }} aria-hidden="true">{current?.[1]}</span>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+      </select>
+    </Block>
+  );
+}
 
 function Comparar({ plans }) {
   // Do mais antigo para o mais novo: "Antes" é o penúltimo, "Depois" o último
@@ -96,12 +120,7 @@ function Comparar({ plans }) {
   }, [a, b]);
 
   if (withData.length < 2) {
-    return (
-      <section className="card empty">
-        <h2 className="title t-18">Precisa de dois treinos com sessões</h2>
-        <p className="t-14 secondary" style={{ maxWidth: 320 }}>Faça pelo menos um treino em dois programas diferentes para comparar as cargas entre eles.</p>
-      </section>
-    );
+    return <Empty title="Precisa de dois treinos com sessões">Faça pelo menos um treino em dois programas diferentes para comparar as cargas entre eles.</Empty>;
   }
   const label = (p) => `${p.name}${p.archivedAt ? '' : ' (ativo)'}`;
   const options = withData.map((p) => [p.id, label(p)]);
@@ -112,46 +131,54 @@ function Comparar({ plans }) {
     ['Volume por treino', perSession(a), perSession(b), (n) => volume(n)],
     ['Volume total', a.summary.volume, b.summary.volume, (n) => volume(n)],
   ] : [];
+  const both = rows.filter((r) => r.a && r.b);
+  const gain = both.length ? Math.round((both.reduce((t, r) => t + r.b.bestLoad - r.a.bestLoad, 0) / both.length) * 10) / 10 : 0;
 
   return (
     <>
-      <section className="card flush card-list">
-        <SelectRow label="Antes" value={aId} options={options} onChange={setA} />
-        <SelectRow label="Depois" value={bId} options={options} onChange={setB} />
-      </section>
+      <div className="block-pair">
+        <PlanPick tone="clay" label="Antes" value={aId} options={options} onChange={setA} />
+        <PlanPick tone="sage" label="Depois" value={bId} options={options} onChange={setB} />
+      </div>
 
-      {a && b && a.id === b.id && <p className="t-14 secondary">Escolha dois treinos diferentes.</p>}
+      {a && b && a.id === b.id && <p className="t-15 secondary" style={{ padding: '0 12px' }}>Escolha dois treinos diferentes.</p>}
       {a && b && a.id !== b.id && (
         <>
-          <section className="card flush" aria-label="Resumo dos dois treinos">
-            <table className="compare-table">
-              <thead><tr><th scope="col"><span className="sr-only">Medida</span></th><th scope="col">{a.name}</th><th scope="col">{b.name}</th></tr></thead>
-              <tbody>
-                {stats.map(([name, va, vb, f]) => (
-                  <tr key={name}><th scope="row">{name}</th><td>{f(va)}</td><td>{f(vb)}</td></tr>
-                ))}
-              </tbody>
-            </table>
+          <section className="stack gap-8" aria-label="Melhor carga por exercício">
+            <GroupTitle>Melhor carga</GroupTitle>
+            <div className="list-card">
+              {rows.map((r) => (
+                <Link key={r.slug} to={`?aba=exercicios&ex=${r.slug}`} className="list-row">
+                  <Dot tone="sage" icon="dumbbell" />
+                  <span className="grow stack" style={{ gap: 1, minWidth: 0 }}>
+                    <span className="t-16 anywhere" style={{ fontWeight: 600, lineHeight: 1.25 }}>{r.name}</span>
+                    <span className="t-14 muted">{r.a && r.b ? `${kgShort(r.a.bestLoad)} para ${kgShort(r.b.bestLoad)} kg` : kg((r.a || r.b).bestLoad)}</span>
+                  </span>
+                  {r.a && r.b ? <Delta big from={r.a.bestLoad} to={r.b.bestLoad} /> : <span className="t-14 muted">{r.a ? 'só antes' : 'novo'}</span>}
+                </Link>
+              ))}
+            </div>
+            <p className="area-hint">Exercícios com o mesmo nome são o mesmo exercício nos dois treinos.</p>
           </section>
 
-          <section className="stack gap-10" aria-label="Melhor carga por exercício">
-            <div className="section-head"><h2 className="title t-18">Melhor carga por exercício</h2></div>
-            <section className="card flush">
+          {gain > 0 && (
+            <Block tone="mustard" as="p">
+              <span className="title t-22" style={{ fontWeight: 800 }}>Em média, {fmtNum(gain)} kg a mais por exercício. Reparei.</span>
+            </Block>
+          )}
+
+          <section className="stack gap-8" aria-label="Resumo dos dois treinos">
+            <GroupTitle>Resumo</GroupTitle>
+            <div className="list-card">
               <table className="compare-table">
-                <thead><tr><th scope="col">Exercício</th><th scope="col">Antes</th><th scope="col">Depois</th><th scope="col"><span className="sr-only">Diferença</span></th></tr></thead>
+                <thead><tr><th scope="col"><span className="sr-only">Medida</span></th><th scope="col">{a.name}</th><th scope="col">{b.name}</th></tr></thead>
                 <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.slug}>
-                      <th scope="row"><Link to={`?aba=exercicios&ex=${r.slug}`}>{r.name}</Link></th>
-                      <td>{r.a ? kgShort(r.a.bestLoad) : '—'}</td>
-                      <td>{r.b ? kgShort(r.b.bestLoad) : '—'}</td>
-                      <td>{r.a && r.b ? <Delta from={r.a.bestLoad} to={r.b.bestLoad} /> : <span className="t-12 muted">{r.a ? 'só antes' : 'novo'}</span>}</td>
-                    </tr>
+                  {stats.map(([name, va, vb, f]) => (
+                    <tr key={name}><th scope="row">{name}</th><td>{f(va)}</td><td>{f(vb)}</td></tr>
                   ))}
                 </tbody>
               </table>
-            </section>
-            <p className="t-13 muted">Cargas em kg. Exercícios com o mesmo nome são o mesmo exercício nos dois treinos.</p>
+            </div>
           </section>
         </>
       )}
@@ -161,57 +188,6 @@ function Comparar({ plans }) {
 
 // ——— Evolução de um exercício ———
 
-/** Linha da melhor carga por treino: uma série, um eixo, crosshair com tooltip ao passar o dedo/mouse. */
-function LoadChart({ points }) {
-  const [hover, setHover] = useState(null);
-  const W = 340; const H = 180; const P = { l: 36, r: 12, t: 14, b: 26 };
-  const loads = points.map((p) => p.bestLoad);
-  const lo = Math.max(0, Math.floor((Math.min(...loads) * 0.9) / 5) * 5);
-  const hi = Math.ceil((Math.max(...loads) * 1.05 + 1) / 5) * 5;
-  const x = (i) => P.l + (points.length === 1 ? (W - P.l - P.r) / 2 : (i * (W - P.l - P.r)) / (points.length - 1));
-  const y = (v) => P.t + (H - P.t - P.b) * (1 - (v - lo) / (hi - lo || 1));
-  const ticks = [lo, Math.round((lo + hi) / 2), hi];
-  const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.bestLoad).toFixed(1)}`).join(' ');
-  // Troca de programa: linha vertical tracejada, para ver onde um treino novo começou
-  const switches = points.map((p, i) => (i && p.planId !== points[i - 1].planId ? i : null)).filter((i) => i != null);
-  const hp = hover != null ? points[hover] : null;
-
-  const onMove = (e) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    const px = ((e.clientX - box.left) / box.width) * W;
-    let best = 0;
-    points.forEach((_, i) => { if (Math.abs(x(i) - px) < Math.abs(x(best) - px)) best = i; });
-    setHover(best);
-  };
-
-  return (
-    <div className="chart-wrap">
-      <svg viewBox={`0 0 ${W} ${H}`} className="load-chart" role="img" aria-label={`Melhor carga por treino, de ${kg(loads[0])} a ${kg(loads.at(-1))}`}
-        onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)}>
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} className="chart-grid" />
-            <text x={P.l - 6} y={y(t) + 4} textAnchor="end" className="chart-axis">{t}</text>
-          </g>
-        ))}
-        {switches.map((i) => <line key={i} x1={(x(i) + x(i - 1)) / 2} x2={(x(i) + x(i - 1)) / 2} y1={P.t} y2={H - P.b} className="chart-switch" />)}
-        <text x={P.l} y={H - 6} className="chart-axis">{dayMonth(points[0].date)}</text>
-        {points.length > 1 && <text x={W - P.r} y={H - 6} textAnchor="end" className="chart-axis">{dayMonth(points.at(-1).date)}</text>}
-        {hp && <line x1={x(hover)} x2={x(hover)} y1={P.t} y2={H - P.b} className="chart-cross" />}
-        <path d={path} className="chart-line" />
-        {points.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.bestLoad)} r={hover === i ? 5.5 : 4} className="chart-dot" />)}
-      </svg>
-      {hp && (
-        <div className="chart-tip" style={{ left: `${Math.min(80, Math.max(20, (x(hover) / W) * 100))}%` }} role="status">
-          <strong>{kg(hp.bestLoad)}</strong>
-          <span>{shortDate(hp.date)} · {hp.planName}</span>
-          <span>{setsText(hp.sets)}</span>
-        </div>
-      )}
-    </div>
-  );
-}
-
 function Exercicio({ slug }) {
   const { data, error } = useLoad(`/treinos/exercicios/${slug}`);
   if (error) return <ErrorNote error={error} />;
@@ -219,32 +195,37 @@ function Exercicio({ slug }) {
   const pts = data.points;
   const first = pts[0].bestLoad;
   const best = Math.max(...pts.map((p) => p.bestLoad));
+  const switched = pts.some((p, i) => i && p.planId !== pts[i - 1].planId);
   return (
     <>
-      <section className="card stack gap-12" aria-label={`Evolução de ${data.name}`}>
-        <div className="row between gap-12">
-          <div className="stack" style={{ gap: 2 }}>
-            <h2 className="title t-20">{data.name}</h2>
-            <span className="t-13 secondary">Melhor carga por treino · {pts.length} {pts.length === 1 ? 'treino' : 'treinos'}</span>
+      <Block tone="sage" aria-label={`Evolução de ${data.name}`} style={{ gap: 14 }}>
+        <div className="row between gap-12" style={{ alignItems: 'flex-start' }}>
+          <div className="stack" style={{ gap: 2, minWidth: 0 }}>
+            <h2 className="title t-22 anywhere" style={{ fontWeight: 800 }}>{data.name}</h2>
+            <span className="t-14">Melhor carga por treino, {pts.length} {pts.length === 1 ? 'treino' : 'treinos'}</span>
           </div>
-          <div className="stack" style={{ gap: 2, alignItems: 'flex-end' }}>
-            <span className="num t-22">{kgShort(best)} <span className="t-13 secondary">kg</span></span>
+          <div className="stack" style={{ gap: 2, alignItems: 'flex-end', flexShrink: 0 }}>
+            <span className="num t-22">{kgShort(best)} kg</span>
             <Delta from={first} to={best} />
           </div>
         </div>
         <LoadChart points={pts} />
-        <p className="t-12 muted">A linha tracejada marca a troca de programa.</p>
-      </section>
-      <section className="card flush card-list" aria-label="Todos os registros">
-        {[...pts].reverse().map((p, i) => (
-          <div key={i} className="list-row">
-            <span className="grow stack" style={{ gap: 2, minWidth: 0 }}>
-              <span className="t-15 strong">{shortDate(p.date)}</span>
-              <span className="t-13 secondary ellipsis">{p.planName} · {setsText(p.sets)}</span>
-            </span>
-            <span className="t-14 strong" style={{ whiteSpace: 'nowrap' }}>{kg(p.bestLoad)}</span>
-          </div>
-        ))}
+        {switched && <p className="t-14" style={{ fontWeight: 500 }}>A linha tracejada marca a troca de programa.</p>}
+      </Block>
+      <section className="stack gap-8" aria-label="Todos os registros">
+        <GroupTitle>Todos os registros</GroupTitle>
+        <div className="list-card">
+          {[...pts].reverse().map((p, i) => (
+            <div key={i} className="list-row">
+              <Dot tone="sage" icon="dumbbell" />
+              <span className="grow stack" style={{ gap: 1, minWidth: 0 }}>
+                <span className="t-16" style={{ fontWeight: 600 }}>{kg(p.bestLoad)}</span>
+                <span className="t-14 muted anywhere">{shortDate(p.date)} · {p.planName}</span>
+                <span className="t-14 muted anywhere">{setsText(p.sets)}</span>
+              </span>
+            </div>
+          ))}
+        </div>
       </section>
     </>
   );
@@ -254,39 +235,43 @@ function Exercicios({ slug, onPick }) {
   const { data, error } = useLoad('/treinos/exercicios');
   if (error) return <ErrorNote error={error} />;
   if (!data) return <Skeleton height={200} />;
-  if (!data.length) {
-    return <section className="card empty"><h2 className="title t-18">Nenhuma carga registrada</h2><p className="t-14 secondary">Faça um treino para ver a evolução de cada exercício aqui.</p></section>;
-  }
+  if (!data.length) return <Empty title="Nenhuma carga registrada">Faça um treino para ver a evolução de cada exercício aqui.</Empty>;
   const current = slug && data.some((e) => e.slug === slug) ? slug : data[0].slug;
   return (
     <>
-      <section className="card flush card-list">
-        <SelectRow label="Exercício" value={current} options={data.map((e) => [e.slug, e.name])} onChange={onPick} />
-      </section>
+      {data.length > MAX_CHIPS ? (
+        <div className="list-card">
+          <PickRow label="Exercício" value={current} options={data.map((e) => [e.slug, e.name])} onChange={onPick} />
+        </div>
+      ) : data.length > 1 && (
+        <div className="chips" role="group" aria-label="Exercício">
+          {data.map((e) => <Chip key={e.slug} on={e.slug === current} onClick={() => onPick(e.slug)}>{e.name}</Chip>)}
+        </div>
+      )}
       <Exercicio key={current} slug={current} />
     </>
   );
 }
 
 export default function Historico() {
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const tab = TABS.some(([t]) => t === params.get('aba')) ? params.get('aba') : 'programas';
+  const tab = TABS.some(([t]) => t === params.get('aba')) ? params.get('aba') : 'exercicios';
   const { data, error, reload } = useLoad('/treinos/historico');
   const go = (next) => setParams(next, { replace: true });
 
   return (
-    <div className="screen">
-      <header className="screen-head">
-        <BackButton onClick={() => (window.history.length > 1 ? window.history.back() : go({}))} />
-        <h1 className="title t-20">Histórico de treinos</h1>
-        <span style={{ width: 44 }} />
-      </header>
-      <Segmented label="Visão" className="bg-segment" value={tab} options={TABS} onChange={(t) => go(t === 'programas' ? {} : { aba: t })} />
+    <GardenScreen
+      title="Histórico"
+      back={() => (window.history.length > 1 ? window.history.back() : navigate('/treinos'))}
+      plants={[['seedling', 48, 70], ['tree', 64, 80]]}
+    >
+      <Segmented label="Visão" value={tab} options={TABS} onChange={(t) => go({ aba: t })} />
       <ErrorNote error={error} onRetry={reload} />
       {tab === 'exercicios' ? <Exercicios slug={params.get('ex')} onPick={(s) => go({ aba: 'exercicios', ex: s })} />
-        : !data ? <Skeleton height={200} />
+        : !data ? !error && <Skeleton height={200} />
           : tab === 'comparar' ? <Comparar plans={data} />
             : <Programas plans={data} onChange={reload} />}
-    </div>
+    </GardenScreen>
   );
 }

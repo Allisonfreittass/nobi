@@ -80,7 +80,7 @@ export const MentionInput = forwardRef(function MentionInput({ postId, suggestUr
   return (
     <div className="mention-field grow">
       {open && (
-        <ul className="mention-list card flush" role="listbox" id={`${id}-sug`} aria-label="Pessoas para mencionar">
+        <ul className="mention-list list-card" role="listbox" id={`${id}-sug`} aria-label="Pessoas para mencionar">
           {list.map((u, i) => (
             <li key={u.id} role="option" aria-selected={i === active}>
               {/* onMouseDown: escolhe antes de o campo perder o foco */}

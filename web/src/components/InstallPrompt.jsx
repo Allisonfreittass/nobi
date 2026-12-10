@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Icon from './Icon.jsx';
 import { Sheet } from './ui.jsx';
+import { Block, Dot } from './Garden.jsx';
 import { AppIcon } from './Logo.jsx';
 import { useInstall } from '../lib/install.js';
 import { APP_NAME } from '../config.js';
@@ -15,13 +16,13 @@ export function IOSInstructions({ open, onClose }) {
           <>Toque em <strong>Adicionar</strong>. O {APP_NAME} abre em tela cheia, como um app.</>,
         ].map((t, i) => (
           <li key={i} className="row gap-12" style={{ alignItems: 'flex-start' }}>
-            <span className="num t-16" style={{ width: 28, height: 28, borderRadius: 14, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--nobi-track)' }}>{i + 1}</span>
-            <span className="t-15" style={{ paddingTop: 3 }}>{t}</span>
+            <Dot size={36}><span className="num t-16">{i + 1}</span></Dot>
+            <span className="t-16 grow" style={{ paddingTop: 6 }}>{t}</span>
           </li>
         ))}
       </ol>
       <p className="t-13 muted">No iPhone, isso funciona pelo Safari.</p>
-      <button type="button" className="btn btn-dark block" onClick={onClose}>Entendi</button>
+      <button type="button" className="btn btn-primary account-btn" onClick={onClose}>Entendi</button>
     </Sheet>
   );
 }
@@ -43,15 +44,15 @@ export default function InstallCard() {
   const { install, run, sheet } = useInstallAction();
   if (!install.showCard) return null;
   return (
-    <section className="card row gap-12" aria-label={`Instalar o ${APP_NAME}`} style={{ padding: '12px 8px 12px 14px' }}>
+    <Block tone="card" className="row-block install-card" aria-label={`Instalar o ${APP_NAME}`}>
       <AppIcon size={40} />
       <div className="grow stack" style={{ gap: 1 }}>
-        <span className="strong t-15">Instalar o {APP_NAME}</span>
-        <span className="t-13 muted">Na tela de início, como app.</span>
+        <span className="strong t-16">Instalar o {APP_NAME}</span>
+        <span className="t-14 muted">Na tela de início, como app.</span>
       </div>
       <button type="button" className="btn btn-dark sm" onClick={run}>Adicionar</button>
       <button type="button" className="icon-btn plain" aria-label="Agora não" onClick={install.dismiss}><Icon name="close" size={18} /></button>
       {sheet}
-    </section>
+    </Block>
   );
 }
